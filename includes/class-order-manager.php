@@ -376,13 +376,14 @@ class PingC_Order_Manager {
 	 * @return string
 	 */
 	public static function build_order_message( $order ) {
-		$settings = pingc_get_settings();
-		$greeting = ! empty( $settings['whatsapp_greeting'] ) ? $settings['whatsapp_greeting'] : __( 'Hello! I would like to place an order:', 'pingcommerce-for-whatsapp' );
+		$settings   = pingc_get_settings();
+		$store_name = ! empty( $settings['store_name'] ) ? $settings['store_name'] : get_bloginfo( 'name' );
+		$greeting   = ! empty( $settings['whatsapp_greeting'] ) ? $settings['whatsapp_greeting'] : __( 'Hello! I would like to place an order:', 'pingcommerce-for-whatsapp' );
 
 		$lines   = array();
 		$lines[] = $greeting;
 		$lines[] = '';
-		$lines[] = '*' . __( 'Order', 'pingcommerce-for-whatsapp' ) . ': #' . $order['order_number'] . '*';
+		$lines[] = '*' . $store_name . ' — ' . __( 'Order', 'pingcommerce-for-whatsapp' ) . ': #' . $order['order_number'] . '*';
 
 		if ( ! empty( $order['items'] ) ) {
 			foreach ( $order['items'] as $item ) {

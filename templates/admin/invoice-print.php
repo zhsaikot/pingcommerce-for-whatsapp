@@ -19,7 +19,8 @@ if ( ! defined( 'ABSPATH' ) ) {
 	<div class="pingc-invoice">
 		<div class="pingc-invoice__head">
 			<div style="display:flex;align-items:center;gap:12px;">
-				<img src="<?php echo esc_url( PINGC_PLUGIN_URL . 'assets/images/pingcommerce-icon.svg' ); ?>" alt="" width="30" height="30" />
+				<?php $pingc_inv_logo = ! empty( $settings['dashboard_logo_url'] ) ? $settings['dashboard_logo_url'] : PINGC_PLUGIN_URL . 'assets/images/pingcommerce-icon.svg'; ?>
+				<img src="<?php echo esc_url( $pingc_inv_logo ); ?>" alt="<?php echo esc_attr( $settings['store_name'] ); ?>" width="36" height="36" style="border-radius:8px;object-fit:contain;" />
 				<div>
 					<h1 style="margin:0;"><?php echo esc_html( $settings['store_name'] ); ?></h1>
 					<p style="margin:2px 0 0;"><?php esc_html_e( 'Order Invoice', 'pingcommerce-for-whatsapp' ); ?></p>

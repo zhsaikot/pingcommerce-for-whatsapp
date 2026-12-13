@@ -175,8 +175,10 @@ class PingC_REST_API {
 			return new WP_Error( 'not_found', __( 'Order not found.', 'pingcommerce-for-whatsapp' ), array( 'status' => 404 ) );
 		}
 
-		/* translators: %s: Order number */
-		$reply_msg               = sprintf( __( 'Hello! Regarding your PingCommerce order #%s:', 'pingcommerce-for-whatsapp' ), $order['order_number'] );
+		$settings   = pingc_get_settings();
+		$store_name = ! empty( $settings['store_name'] ) ? $settings['store_name'] : __( 'our store', 'pingcommerce-for-whatsapp' );
+		/* translators: 1: Store name, 2: Order number */
+		$reply_msg               = sprintf( __( 'Hello! Regarding your %1$s order #%2$s:', 'pingcommerce-for-whatsapp' ), $store_name, $order['order_number'] );
 		$order['reply_wa_url']   = PingC_Order_Manager::build_whatsapp_url( $order['phone'], $reply_msg );
 		$order['total_fmt']      = pingc_format_price( $order['total'] );
 		$order['subtotal_fmt']   = pingc_format_price( $order['subtotal'] );
