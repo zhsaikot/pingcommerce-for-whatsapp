@@ -97,6 +97,47 @@ class PingC_Order_Manager {
 	}
 
 	/**
+	 * Derive a clean uppercase order prefix from Store Name or Dashboard Brand Name.
+	 *
+	 * @return string
+	 */
+	public static function get_order_prefix() {
+		$settings   = pingc_get_settings();
+		$site_title = (string) get_bloginfo( 'name' );
+		$source     = 'PingCommerce';
+
+		if ( ! empty( $settings['store_name'] ) && $settings['store_name'] !== $site_title ) {
+			$source = $settings['store_name'];
+		} elseif ( ! empty( $settings['dashboard_brand_name'] ) ) {
+			$source = $settings['dashboard_brand_name'];
+		} elseif ( ! empty( $settings['store_name'] ) ) {
+			$source = $settings['store_name'];
+		}
+
+		$parts  = preg_split( '/[\s\-_]+|(?<=[a-z])(?=[A-Z])/', trim( $source ), -1, PREG_SPLIT_NO_EMPTY );
+		$prefix = '';
+		if ( is_array( $parts ) ) {
+			foreach ( $parts as $part ) {
+				$clean = preg_replace( '/[^A-Za-z0-9]/', '', $part );
+				if ( '' !== $clean ) {
+					$prefix .= strtoupper( substr( $clean, 0, 1 ) );
+				}
+				if ( strlen( $prefix ) >= 4 ) {
+					break;
+				}
+			}
+			if ( 1 === strlen( $prefix ) && isset( $parts[0] ) ) {
+				$clean = preg_replace( '/[^A-Za-z0-9]/', '', $parts[0] );
+				if ( strlen( $clean ) >= 2 ) {
+					$prefix = strtoupper( substr( $clean, 0, 2 ) );
+				}
+			}
+		}
+
+		return '' !== $prefix ? $prefix : 'PC';
+	}
+
+	/**
 	 * Create a new order with server-calculated totals.
 	 *
 	 * @param array $data Sanitized request data.
@@ -153,7 +194,7 @@ class PingC_Order_Manager {
 
 		$seq          = (int) get_option( 'pingc_order_seq', 1000 ) + 1;
 		update_option( 'pingc_order_seq', $seq );
-		$order_number = 'PC-' . $seq;
+		$order_number = self::get_order_prefix() . '-' . $seq;
 
 		$inserted = $wpdb->insert(
 			$orders_table,
