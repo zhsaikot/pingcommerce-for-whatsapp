@@ -1,0 +1,163 @@
+<?php
+/**
+ * Admin Settings Page Template (6 Tabs).
+ *
+ * @package PingCommerce
+ */
+
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
+include PINGC_PLUGIN_DIR . 'templates/admin/layout-header.php';
+
+$pingc_tabs = array(
+	'general'    => __( 'General', 'pingcommerce-for-whatsapp' ),
+	'whatsapp'   => __( 'WhatsApp', 'pingcommerce-for-whatsapp' ),
+	'delivery'   => __( 'Delivery', 'pingcommerce-for-whatsapp' ),
+	'payments'   => __( 'Payments', 'pingcommerce-for-whatsapp' ),
+	'shop_hours' => __( 'Shop Hours', 'pingcommerce-for-whatsapp' ),
+	'demo_data'  => __( 'Demo Data', 'pingcommerce-for-whatsapp' ),
+);
+// phpcs:ignore WordPress.Security.NonceVerification.Recommended
+$pingc_saved = isset( $_GET['updated'] ) && '1' === $_GET['updated'];
+?>
+	<?php if ( $pingc_saved ) : ?>
+		<div class="pingc-notice pingc-notice--success">
+			<?php esc_html_e( 'Settings saved successfully.', 'pingcommerce-for-whatsapp' ); ?>
+		</div>
+	<?php endif; ?>
+
+	<div class="pingc-card pingc-subtabs">
+		<?php foreach ( $pingc_tabs as $pingc_tkey => $pingc_tlabel ) : ?>
+			<a href="<?php echo esc_url( admin_url( 'admin.php?page=pingc-settings&tab=' . $pingc_tkey ) ); ?>" class="pingc-pill <?php echo $sub_tab === $pingc_tkey ? 'is-active' : ''; ?>">
+				<?php echo esc_html( $pingc_tlabel ); ?>
+			</a>
+		<?php endforeach; ?>
+	</div>
+
+	<div class="pingc-card">
+		<?php if ( 'demo_data' === $sub_tab ) : ?>
+			<h2 class="pingc-card__title"><?php esc_html_e( '1-Click Demo Store Setup', 'pingcommerce-for-whatsapp' ); ?></h2>
+			<p class="pingc-muted"><?php esc_html_e( 'Import 8 sample products (Cake, Jamdani Saree, Bakery, Raw Honey, Gift Hamper) with categories, variations, and stock.', 'pingcommerce-for-whatsapp' ); ?></p>
+			<button type="button" id="pingc-demo-import-btn" class="pingc-btn pingc-btn--primary">
+				<?php esc_html_e( 'Import 8 Sample Products', 'pingcommerce-for-whatsapp' ); ?>
+			</button>
+			<p id="pingc-demo-msg" class="pingc-muted"></p>
+		<?php else : ?>
+			<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" class="pingc-form">
+				<input type="hidden" name="action" value="pingc_save_settings" />
+				<input type="hidden" name="pingc_tab" value="<?php echo esc_attr( $sub_tab ); ?>" />
+				<?php wp_nonce_field( 'pingc_save_settings_nonce' ); ?>
+
+				<?php if ( 'general' === $sub_tab ) : ?>
+					<h2 class="pingc-card__title"><?php esc_html_e( 'General Store Settings', 'pingcommerce-for-whatsapp' ); ?></h2>
+					<div class="pingc-field">
+						<label for="store_name"><?php esc_html_e( 'Store Name', 'pingcommerce-for-whatsapp' ); ?></label>
+						<input type="text" id="store_name" name="store_name" value="<?php echo esc_attr( $settings['store_name'] ); ?>" class="pingc-input" />
+					</div>
+					<div class="pingc-field">
+						<label for="currency"><?php esc_html_e( 'Currency', 'pingcommerce-for-whatsapp' ); ?></label>
+						<select id="currency" name="currency" class="pingc-input">
+							<option value="BDT" <?php selected( $settings['currency'], 'BDT' ); ?>>BDT (৳)</option>
+							<option value="USD" <?php selected( $settings['currency'], 'USD' ); ?>>USD ($)</option>
+							<option value="EUR" <?php selected( $settings['currency'], 'EUR' ); ?>>EUR (€)</option>
+						</select>
+					</div>
+					<div class="pingc-field">
+						<label for="stock_deduction_stage"><?php esc_html_e( 'Deduct Stock When', 'pingcommerce-for-whatsapp' ); ?></label>
+						<select id="stock_deduction_stage" name="stock_deduction_stage" class="pingc-input">
+							<option value="confirmed" <?php selected( $settings['stock_deduction_stage'], 'confirmed' ); ?>><?php esc_html_e( 'Order is Confirmed (Recommended)', 'pingcommerce-for-whatsapp' ); ?></option>
+							<option value="new" <?php selected( $settings['stock_deduction_stage'], 'new' ); ?>><?php esc_html_e( 'New Order is Placed', 'pingcommerce-for-whatsapp' ); ?></option>
+						</select>
+					</div>
+
+				<?php elseif ( 'whatsapp' === $sub_tab ) : ?>
+					<h2 class="pingc-card__title"><?php esc_html_e( 'WhatsApp Checkout Settings', 'pingcommerce-for-whatsapp' ); ?></h2>
+					<div class="pingc-field">
+						<label for="whatsapp_number"><?php esc_html_e( 'Merchant WhatsApp Number (with country code, e.g. 88017XXXXXXXX)', 'pingcommerce-for-whatsapp' ); ?></label>
+						<input type="text" id="whatsapp_number" name="whatsapp_number" value="<?php echo esc_attr( $settings['whatsapp_number'] ); ?>" class="pingc-input" placeholder="8801712345678" />
+					</div>
+					<div class="pingc-field">
+						<label for="whatsapp_greeting"><?php esc_html_e( 'Order Message Greeting', 'pingcommerce-for-whatsapp' ); ?></label>
+						<textarea id="whatsapp_greeting" name="whatsapp_greeting" rows="3" class="pingc-input"><?php echo esc_textarea( $settings['whatsapp_greeting'] ); ?></textarea>
+					</div>
+					<div class="pingc-field pingc-field--check">
+						<label>
+							<input type="checkbox" name="floating_wa_enabled" value="1" <?php checked( (int) $settings['floating_wa_enabled'], 1 ); ?> />
+							<?php esc_html_e( 'Show floating WhatsApp chat button on storefront', 'pingcommerce-for-whatsapp' ); ?>
+						</label>
+					</div>
+					<div class="pingc-field">
+						<label for="floating_wa_label"><?php esc_html_e( 'Floating Button Label', 'pingcommerce-for-whatsapp' ); ?></label>
+						<input type="text" id="floating_wa_label" name="floating_wa_label" value="<?php echo esc_attr( $settings['floating_wa_label'] ); ?>" class="pingc-input" />
+					</div>
+
+				<?php elseif ( 'delivery' === $sub_tab ) : ?>
+					<h2 class="pingc-card__title"><?php esc_html_e( 'Delivery Zones & Fees', 'pingcommerce-for-whatsapp' ); ?></h2>
+					<div class="pingc-field">
+						<label for="delivery_inside_fee"><?php esc_html_e( 'Inside Dhaka Fee', 'pingcommerce-for-whatsapp' ); ?></label>
+						<input type="number" step="0.01" min="0" id="delivery_inside_fee" name="delivery_inside_fee" value="<?php echo esc_attr( (string) $settings['delivery_inside_fee'] ); ?>" class="pingc-input" />
+					</div>
+					<div class="pingc-field">
+						<label for="delivery_outside_fee"><?php esc_html_e( 'Outside Dhaka Fee', 'pingcommerce-for-whatsapp' ); ?></label>
+						<input type="number" step="0.01" min="0" id="delivery_outside_fee" name="delivery_outside_fee" value="<?php echo esc_attr( (string) $settings['delivery_outside_fee'] ); ?>" class="pingc-input" />
+					</div>
+					<div class="pingc-field">
+						<label for="delivery_pickup_fee"><?php esc_html_e( 'Store Pickup Fee', 'pingcommerce-for-whatsapp' ); ?></label>
+						<input type="number" step="0.01" min="0" id="delivery_pickup_fee" name="delivery_pickup_fee" value="<?php echo esc_attr( (string) $settings['delivery_pickup_fee'] ); ?>" class="pingc-input" />
+					</div>
+
+				<?php elseif ( 'payments' === $sub_tab ) : ?>
+					<h2 class="pingc-card__title"><?php esc_html_e( 'Payment Methods', 'pingcommerce-for-whatsapp' ); ?></h2>
+					<div class="pingc-field pingc-field--check">
+						<label><input type="checkbox" name="cod_enabled" value="1" <?php checked( (int) $settings['cod_enabled'], 1 ); ?> /> <?php esc_html_e( 'Enable Cash on Delivery (COD)', 'pingcommerce-for-whatsapp' ); ?></label>
+					</div>
+					<div class="pingc-field pingc-field--check">
+						<label><input type="checkbox" name="bkash_enabled" value="1" <?php checked( (int) $settings['bkash_enabled'], 1 ); ?> /> <?php esc_html_e( 'Enable bKash (Personal / Send Money)', 'pingcommerce-for-whatsapp' ); ?></label>
+					</div>
+					<div class="pingc-field">
+						<label for="bkash_number"><?php esc_html_e( 'bKash Number', 'pingcommerce-for-whatsapp' ); ?></label>
+						<input type="text" id="bkash_number" name="bkash_number" value="<?php echo esc_attr( $settings['bkash_number'] ); ?>" class="pingc-input" placeholder="017XXXXXXXX" />
+					</div>
+					<div class="pingc-field pingc-field--check">
+						<label><input type="checkbox" name="nagad_enabled" value="1" <?php checked( (int) $settings['nagad_enabled'], 1 ); ?> /> <?php esc_html_e( 'Enable Nagad', 'pingcommerce-for-whatsapp' ); ?></label>
+					</div>
+					<div class="pingc-field">
+						<label for="nagad_number"><?php esc_html_e( 'Nagad Number', 'pingcommerce-for-whatsapp' ); ?></label>
+						<input type="text" id="nagad_number" name="nagad_number" value="<?php echo esc_attr( $settings['nagad_number'] ); ?>" class="pingc-input" placeholder="018XXXXXXXX" />
+					</div>
+					<div class="pingc-field pingc-field--check">
+						<label><input type="checkbox" name="bank_enabled" value="1" <?php checked( (int) $settings['bank_enabled'], 1 ); ?> /> <?php esc_html_e( 'Enable Bank Transfer', 'pingcommerce-for-whatsapp' ); ?></label>
+					</div>
+					<div class="pingc-field">
+						<label for="bank_instructions"><?php esc_html_e( 'Bank Transfer Instructions', 'pingcommerce-for-whatsapp' ); ?></label>
+						<textarea id="bank_instructions" name="bank_instructions" rows="3" class="pingc-input"><?php echo esc_textarea( $settings['bank_instructions'] ); ?></textarea>
+					</div>
+
+				<?php elseif ( 'shop_hours' === $sub_tab ) : ?>
+					<h2 class="pingc-card__title"><?php esc_html_e( 'Shop Open / Close Hours', 'pingcommerce-for-whatsapp' ); ?></h2>
+					<div class="pingc-field pingc-field--check">
+						<label><input type="checkbox" name="shop_hours_enabled" value="1" <?php checked( (int) $settings['shop_hours_enabled'], 1 ); ?> /> <?php esc_html_e( 'Enable Shop Hours notice banner', 'pingcommerce-for-whatsapp' ); ?></label>
+					</div>
+					<div class="pingc-field">
+						<label for="shop_open_time"><?php esc_html_e( 'Opening Time (24h HH:MM)', 'pingcommerce-for-whatsapp' ); ?></label>
+						<input type="time" id="shop_open_time" name="shop_open_time" value="<?php echo esc_attr( $settings['shop_open_time'] ); ?>" class="pingc-input" />
+					</div>
+					<div class="pingc-field">
+						<label for="shop_close_time"><?php esc_html_e( 'Closing Time (24h HH:MM)', 'pingcommerce-for-whatsapp' ); ?></label>
+						<input type="time" id="shop_close_time" name="shop_close_time" value="<?php echo esc_attr( $settings['shop_close_time'] ); ?>" class="pingc-input" />
+					</div>
+					<div class="pingc-field">
+						<label for="shop_closed_notice"><?php esc_html_e( 'Closed Notice Banner Text', 'pingcommerce-for-whatsapp' ); ?></label>
+						<textarea id="shop_closed_notice" name="shop_closed_notice" rows="2" class="pingc-input"><?php echo esc_textarea( $settings['shop_closed_notice'] ); ?></textarea>
+					</div>
+				<?php endif; ?>
+
+				<div class="pingc-form__submit">
+					<button type="submit" class="pingc-btn pingc-btn--primary"><?php esc_html_e( 'Save Settings', 'pingcommerce-for-whatsapp' ); ?></button>
+				</div>
+			</form>
+		<?php endif; ?>
+	</div>
+</div>

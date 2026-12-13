@@ -1,0 +1,233 @@
+.pingc-store {
+	--pc-green: #16a36a;
+	--pc-green-hover: #087d50;
+	--pc-green-soft: #e8f7ef;
+	--pc-bg: #f5f7fb;
+	--pc-surface: #ffffff;
+	--pc-border: #e7ebf2;
+	--pc-ink: #172033;
+	--pc-muted: #778196;
+	font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Oxygen-Sans, Ubuntu, Cantarell, "Helvetica Neue", sans-serif;
+	color: var(--pc-ink);
+	box-sizing: border-box;
+}
+.pingc-store *, .pingc-store *::before, .pingc-store *::after { box-sizing: border-box; }
+
+.pingc-hours-banner {
+	background: #fff5df;
+	color: #9a5b00;
+	border: 1px solid #f7dc9c;
+	padding: 12px 16px;
+	border-radius: 10px;
+	margin-bottom: 16px;
+	font-size: 14px;
+	font-weight: 500;
+}
+
+.pingc-store-bar {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: 12px;
+	background: var(--pc-surface);
+	border: 1px solid var(--pc-border);
+	border-radius: 12px;
+	padding: 12px 16px;
+	margin-bottom: 20px;
+}
+.pingc-store-bar__cats, .pingc-store-bar__controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.pingc-cat-pill {
+	border: 0;
+	background: var(--pc-bg);
+	color: var(--pc-ink);
+	padding: 7px 14px;
+	border-radius: 999px;
+	font-size: 13px;
+	font-weight: 600;
+	cursor: pointer;
+}
+.pingc-cat-pill.is-active { background: var(--pc-green); color: #ffffff; }
+
+.pingc-grid {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(235px, 1fr));
+	gap: 18px;
+}
+.pingc-card {
+	background: var(--pc-surface);
+	border: 1px solid var(--pc-border);
+	border-radius: 14px;
+	padding: 14px;
+	display: flex;
+	flex-direction: column;
+	gap: 10px;
+}
+.pingc-card__media {
+	position: relative;
+	display: block;
+	aspect-ratio: 4 / 3;
+	border-radius: 10px;
+	overflow: hidden;
+	background: var(--pc-green-soft);
+	text-decoration: none;
+}
+.pingc-card__media img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.pingc-card__placeholder {
+	width: 100%;
+	height: 100%;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	font-size: 36px;
+	font-weight: 700;
+	color: var(--pc-green-hover);
+}
+.pingc-stock-badge.is-out {
+	position: absolute;
+	top: 8px;
+	left: 8px;
+	background: #fff0f0;
+	color: #d84e55;
+	font-size: 11px;
+	font-weight: 700;
+	padding: 4px 10px;
+	border-radius: 999px;
+}
+.pingc-card__body { display: flex; flex-direction: column; gap: 8px; flex: 1; }
+.pingc-card__title { margin: 0; font-size: 15px; font-weight: 700; line-height: 1.35; }
+.pingc-card__title a { color: var(--pc-ink); text-decoration: none; }
+.pingc-card__price { display: flex; align-items: baseline; gap: 8px; font-size: 16px; color: var(--pc-green); }
+.pingc-card__price del { font-size: 13px; color: var(--pc-muted); }
+.pingc-card__price--lg { font-size: 22px; }
+
+.pingc-single-box {
+	background: var(--pc-bg);
+	border: 1px solid var(--pc-border);
+	border-radius: 14px;
+	padding: 18px;
+	margin-bottom: 20px;
+}
+.pingc-single-box__top { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 14px; }
+.pingc-single-box__actions { display: flex; flex-wrap: wrap; gap: 10px; }
+
+.pingc-input {
+	padding: 9px 12px;
+	border: 1px solid var(--pc-border);
+	border-radius: 8px;
+	font-size: 14px;
+	color: var(--pc-ink);
+	background: #ffffff;
+	width: 100%;
+	max-width: 100%;
+}
+.pingc-store-bar__controls .pingc-input { width: auto; }
+.pingc-input:focus { outline: none; border-color: var(--pc-green); }
+
+.pingc-btn {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	padding: 10px 16px;
+	border-radius: 8px;
+	font-size: 14px;
+	font-weight: 600;
+	cursor: pointer;
+	border: 1px solid transparent;
+	text-decoration: none;
+	line-height: 1.3;
+	margin-top: auto;
+}
+.pingc-btn--primary { background: var(--pc-green); color: #ffffff; }
+.pingc-btn--primary:hover { background: var(--pc-green-hover); color: #ffffff; }
+.pingc-btn--outline { background: #ffffff; color: var(--pc-ink); border-color: var(--pc-border); }
+.pingc-btn--disabled { background: var(--pc-bg); color: var(--pc-muted); cursor: not-allowed; }
+.pingc-btn--full { width: 100%; }
+
+.pingc-drawer[hidden], .pingc-modal[hidden] { display: none; }
+.pingc-drawer { position: fixed; inset: 0; z-index: 99990; display: flex; justify-content: flex-end; }
+.pingc-drawer__backdrop, .pingc-modal__backdrop { position: absolute; inset: 0; background: rgba(23, 32, 51, 0.55); }
+.pingc-drawer__panel {
+	position: relative;
+	width: 100%;
+	max-width: 390px;
+	height: 100%;
+	background: #ffffff;
+	display: flex;
+	flex-direction: column;
+	box-shadow: -10px 0 35px rgba(0, 0, 0, 0.15);
+}
+.pingc-drawer__head, .pingc-drawer__foot, .pingc-modal__head {
+	padding: 16px 20px;
+	border-bottom: 1px solid var(--pc-border);
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+}
+.pingc-drawer__foot { border-bottom: 0; border-top: 1px solid var(--pc-border); flex-direction: column; gap: 12px; align-items: stretch; }
+.pingc-drawer__subtotal { display: flex; justify-content: space-between; font-size: 16px; }
+.pingc-drawer__body { flex: 1; overflow-y: auto; padding: 16px 20px; display: flex; flex-direction: column; gap: 12px; }
+.pingc-cart-item { background: var(--pc-bg); border-radius: 10px; padding: 12px; display: flex; flex-direction: column; gap: 6px; }
+.pingc-cart-item__row { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.pingc-qty-ctrl { display: inline-flex; align-items: center; gap: 8px; background: #ffffff; border: 1px solid var(--pc-border); border-radius: 6px; padding: 2px 6px; }
+.pingc-qty-ctrl button { background: none; border: 0; font-size: 16px; cursor: pointer; padding: 0 4px; color: var(--pc-ink); }
+
+.pingc-modal { position: fixed; inset: 0; z-index: 99995; display: flex; align-items: center; justify-content: center; padding: 16px; }
+.pingc-modal__dialog {
+	position: relative;
+	width: 100%;
+	max-width: 560px;
+	max-height: 92vh;
+	overflow-y: auto;
+	background: #ffffff;
+	border-radius: 14px;
+	box-shadow: 0 20px 50px rgba(0, 0, 0, 0.2);
+}
+.pingc-modal__body { padding: 20px; }
+.pingc-modal__close { background: none; border: 0; font-size: 24px; cursor: pointer; color: var(--pc-muted); }
+
+.pingc-form { display: flex; flex-direction: column; gap: 12px; }
+.pingc-form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.pingc-field { display: flex; flex-direction: column; gap: 5px; }
+.pingc-field label { font-size: 13px; font-weight: 600; }
+.pingc-hp { position: absolute; left: -9999px; opacity: 0; height: 0; overflow: hidden; }
+.pingc-radio-group { display: flex; flex-wrap: wrap; gap: 8px; }
+.pingc-radio-card {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	padding: 8px 12px;
+	border: 1px solid var(--pc-border);
+	border-radius: 8px;
+	font-size: 13px;
+	cursor: pointer;
+	background: #ffffff;
+}
+.pingc-pay-info { background: var(--pc-green-soft); padding: 12px; border-radius: 10px; font-size: 13px; }
+.pingc-checkout-summary { display: flex; justify-content: space-between; font-size: 16px; padding: 10px 0; border-top: 1px solid var(--pc-border); }
+.pingc-error { color: #d84e55; font-size: 13px; font-weight: 600; margin: 0; }
+.pingc-muted { color: var(--pc-muted); font-size: 13px; margin: 4px 0 0; }
+
+.pingc-confirm__badge { display: inline-block; background: var(--pc-green-soft); color: var(--pc-green-hover); padding: 5px 12px; border-radius: 999px; font-size: 12px; font-weight: 600; margin-bottom: 8px; }
+.pingc-confirm__summary { background: var(--pc-bg); padding: 12px; border-radius: 10px; font-size: 12px; white-space: pre-wrap; max-height: 200px; overflow-y: auto; margin: 12px 0; }
+.pingc-confirm__actions { display: flex; flex-direction: column; gap: 10px; }
+
+.pingc-float-wa {
+	position: fixed;
+	right: 20px;
+	bottom: 20px;
+	z-index: 99980;
+	background: #25d366;
+	color: #ffffff;
+	padding: 12px 18px;
+	border-radius: 999px;
+	font-size: 14px;
+	font-weight: 600;
+	text-decoration: none;
+	box-shadow: 0 8px 24px rgba(37, 211, 102, 0.35);
+}
+.pingc-float-wa:hover { background: #16a36a; color: #ffffff; }
+
+@media (max-width: 600px) {
+	.pingc-form-row { grid-template-columns: 1fr; }
+}
