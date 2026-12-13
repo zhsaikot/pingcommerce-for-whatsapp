@@ -295,6 +295,18 @@ class PingC_Admin_Menu {
 
 		update_option( 'pingc_settings', $current );
 
+		if ( 'general' === $tab && ! empty( $current['store_name'] ) ) {
+			$shop_page = get_page_by_path( 'shop' );
+			if ( $shop_page instanceof WP_Post && ( has_shortcode( $shop_page->post_content, 'pingc_grid' ) || ( function_exists( 'has_block' ) && has_block( 'pingc/product-grid', $shop_page ) ) ) ) {
+				wp_update_post(
+					array(
+						'ID'         => $shop_page->ID,
+						'post_title' => $current['store_name'],
+					)
+				);
+			}
+		}
+
 		wp_safe_redirect(
 			add_query_arg(
 				array(
