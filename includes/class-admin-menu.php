@@ -99,7 +99,7 @@ class PingC_Admin_Menu {
 			return;
 		}
 
-		if ( $is_product_screen ) {
+		if ( $is_product_screen || false !== strpos( $hook, 'pingc-settings' ) ) {
 			wp_enqueue_media();
 		}
 
@@ -109,6 +109,7 @@ class PingC_Admin_Menu {
 			array(),
 			PINGC_VERSION
 		);
+		wp_add_inline_style( 'pingc-admin', pingc_get_appearance_css( '.pingc-admin' ) );
 
 		wp_enqueue_script(
 			'pingc-admin',
@@ -234,10 +235,25 @@ class PingC_Admin_Menu {
 			'nagad_number',
 			'shop_open_time',
 			'shop_close_time',
+			'dashboard_brand_name',
+			'grid_columns',
+			'card_radius',
+			'card_image_ratio',
+			'card_cta_label',
 		);
 		foreach ( $fields_text as $key ) {
 			if ( isset( $_POST[ $key ] ) ) {
 				$current[ $key ] = sanitize_text_field( wp_unslash( $_POST[ $key ] ) );
+			}
+		}
+
+		if ( isset( $_POST['dashboard_logo_url'] ) ) {
+			$current['dashboard_logo_url'] = esc_url_raw( wp_unslash( $_POST['dashboard_logo_url'] ) );
+		}
+		if ( isset( $_POST['primary_color'] ) ) {
+			$hex = sanitize_hex_color( wp_unslash( $_POST['primary_color'] ) );
+			if ( $hex ) {
+				$current['primary_color'] = $hex;
 			}
 		}
 
@@ -259,6 +275,7 @@ class PingC_Admin_Menu {
 			'whatsapp'   => array( 'floating_wa_enabled' ),
 			'payments'   => array( 'cod_enabled', 'bkash_enabled', 'nagad_enabled', 'bank_enabled' ),
 			'shop_hours' => array( 'shop_hours_enabled' ),
+			'appearance' => array( 'card_show_category', 'card_show_stock', 'card_show_excerpt' ),
 		);
 		if ( isset( $checkbox_map[ $tab ] ) ) {
 			foreach ( $checkbox_map[ $tab ] as $cb ) {

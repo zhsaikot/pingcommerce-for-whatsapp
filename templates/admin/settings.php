@@ -17,6 +17,7 @@ $pingc_tabs = array(
 	'delivery'   => __( 'Delivery', 'pingcommerce-for-whatsapp' ),
 	'payments'   => __( 'Payments', 'pingcommerce-for-whatsapp' ),
 	'shop_hours' => __( 'Shop Hours', 'pingcommerce-for-whatsapp' ),
+	'appearance' => __( 'Appearance', 'pingcommerce-for-whatsapp' ),
 	'demo_data'  => __( 'Demo Data', 'pingcommerce-for-whatsapp' ),
 );
 // phpcs:ignore WordPress.Security.NonceVerification.Recommended
@@ -151,6 +152,70 @@ $pingc_saved = isset( $_GET['updated'] ) && '1' === $_GET['updated'];
 					<div class="pingc-field">
 						<label for="shop_closed_notice"><?php esc_html_e( 'Closed Notice Banner Text', 'pingcommerce-for-whatsapp' ); ?></label>
 						<textarea id="shop_closed_notice" name="shop_closed_notice" rows="2" class="pingc-input"><?php echo esc_textarea( $settings['shop_closed_notice'] ); ?></textarea>
+					</div>
+
+				<?php elseif ( 'appearance' === $sub_tab ) : ?>
+					<h2 class="pingc-card__title"><?php esc_html_e( 'Dashboard Personalization', 'pingcommerce-for-whatsapp' ); ?></h2>
+					<div class="pingc-field">
+						<label for="dashboard_brand_name"><?php esc_html_e( 'Dashboard Brand Name', 'pingcommerce-for-whatsapp' ); ?></label>
+						<input type="text" id="dashboard_brand_name" name="dashboard_brand_name" value="<?php echo esc_attr( $settings['dashboard_brand_name'] ); ?>" class="pingc-input" placeholder="PingCommerce" />
+					</div>
+					<div class="pingc-field">
+						<label for="dashboard_logo_url"><?php esc_html_e( 'Custom Dashboard Logo URL', 'pingcommerce-for-whatsapp' ); ?></label>
+						<div style="display:flex;gap:8px;align-items:center;">
+							<input type="url" id="dashboard_logo_url" name="dashboard_logo_url" value="<?php echo esc_url( $settings['dashboard_logo_url'] ); ?>" class="pingc-input" style="flex:1;" placeholder="<?php esc_attr_e( 'Default PingCommerce icon', 'pingcommerce-for-whatsapp' ); ?>" />
+							<button type="button" id="pingc-logo-upload" class="pingc-btn pingc-btn--outline"><?php esc_html_e( 'Select Logo', 'pingcommerce-for-whatsapp' ); ?></button>
+							<button type="button" id="pingc-logo-reset" class="pingc-btn pingc-btn--outline"><?php esc_html_e( 'Reset', 'pingcommerce-for-whatsapp' ); ?></button>
+						</div>
+					</div>
+					<div class="pingc-field">
+						<label for="primary_color"><?php esc_html_e( 'Primary Brand Accent Color (Dashboard & Storefront)', 'pingcommerce-for-whatsapp' ); ?></label>
+						<div style="display:flex;gap:10px;align-items:center;">
+							<input type="color" id="primary_color" name="primary_color" value="<?php echo esc_attr( $settings['primary_color'] ); ?>" style="width:48px;height:38px;padding:2px;border:1px solid var(--pc-border);border-radius:8px;cursor:pointer;" />
+							<span class="pingc-muted"><?php echo esc_html( $settings['primary_color'] ); ?></span>
+						</div>
+					</div>
+
+					<hr style="border:0;border-top:1px solid var(--pc-border);margin:8px 0;" />
+					<h2 class="pingc-card__title"><?php esc_html_e( 'Product Card Personalization', 'pingcommerce-for-whatsapp' ); ?></h2>
+					<div class="pingc-form-row pingc-form-row--3">
+						<div class="pingc-field">
+							<label for="grid_columns"><?php esc_html_e( 'Desktop Grid Columns', 'pingcommerce-for-whatsapp' ); ?></label>
+							<select id="grid_columns" name="grid_columns" class="pingc-input">
+								<option value="auto" <?php selected( $settings['grid_columns'], 'auto' ); ?>><?php esc_html_e( 'Auto-Fill', 'pingcommerce-for-whatsapp' ); ?></option>
+								<option value="3" <?php selected( $settings['grid_columns'], '3' ); ?>><?php esc_html_e( '3 Columns', 'pingcommerce-for-whatsapp' ); ?></option>
+								<option value="4" <?php selected( $settings['grid_columns'], '4' ); ?>><?php esc_html_e( '4 Columns', 'pingcommerce-for-whatsapp' ); ?></option>
+							</select>
+						</div>
+						<div class="pingc-field">
+							<label for="card_radius"><?php esc_html_e( 'Card Corner Radius', 'pingcommerce-for-whatsapp' ); ?></label>
+							<select id="card_radius" name="card_radius" class="pingc-input">
+								<option value="8" <?php selected( (string) $settings['card_radius'], '8' ); ?>><?php esc_html_e( '8px (Compact)', 'pingcommerce-for-whatsapp' ); ?></option>
+								<option value="14" <?php selected( (string) $settings['card_radius'], '14' ); ?>><?php esc_html_e( '14px (Default)', 'pingcommerce-for-whatsapp' ); ?></option>
+								<option value="20" <?php selected( (string) $settings['card_radius'], '20' ); ?>><?php esc_html_e( '20px (Rounded)', 'pingcommerce-for-whatsapp' ); ?></option>
+							</select>
+						</div>
+						<div class="pingc-field">
+							<label for="card_image_ratio"><?php esc_html_e( 'Card Image Ratio', 'pingcommerce-for-whatsapp' ); ?></label>
+							<select id="card_image_ratio" name="card_image_ratio" class="pingc-input">
+								<option value="4/3" <?php selected( $settings['card_image_ratio'], '4/3' ); ?>>4:3 (Landscape)</option>
+								<option value="1/1" <?php selected( $settings['card_image_ratio'], '1/1' ); ?>>1:1 (Square)</option>
+								<option value="4/5" <?php selected( $settings['card_image_ratio'], '4/5' ); ?>>4:5 (Portrait)</option>
+							</select>
+						</div>
+					</div>
+					<div class="pingc-field">
+						<label for="card_cta_label"><?php esc_html_e( 'Product Card Button Label', 'pingcommerce-for-whatsapp' ); ?></label>
+						<input type="text" id="card_cta_label" name="card_cta_label" value="<?php echo esc_attr( $settings['card_cta_label'] ); ?>" class="pingc-input" placeholder="Add to Cart" />
+					</div>
+					<div class="pingc-field pingc-field--check">
+						<label><input type="checkbox" name="card_show_category" value="1" <?php checked( (int) $settings['card_show_category'], 1 ); ?> /> <?php esc_html_e( 'Show category badge on product cards', 'pingcommerce-for-whatsapp' ); ?></label>
+					</div>
+					<div class="pingc-field pingc-field--check">
+						<label><input type="checkbox" name="card_show_stock" value="1" <?php checked( (int) $settings['card_show_stock'], 1 ); ?> /> <?php esc_html_e( 'Show stock badge on product cards', 'pingcommerce-for-whatsapp' ); ?></label>
+					</div>
+					<div class="pingc-field pingc-field--check">
+						<label><input type="checkbox" name="card_show_excerpt" value="1" <?php checked( (int) $settings['card_show_excerpt'], 1 ); ?> /> <?php esc_html_e( 'Show short description on product cards', 'pingcommerce-for-whatsapp' ); ?></label>
 					</div>
 				<?php endif; ?>
 

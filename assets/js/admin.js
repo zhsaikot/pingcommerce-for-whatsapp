@@ -114,6 +114,40 @@
 		});
 	}
 
+	// Appearance Custom Dashboard Logo Picker
+	var logoUploadBtn = document.getElementById('pingc-logo-upload');
+	var logoResetBtn = document.getElementById('pingc-logo-reset');
+	var logoUrlInput = document.getElementById('dashboard_logo_url');
+	if (logoUploadBtn && logoUrlInput && typeof wp !== 'undefined' && wp.media) {
+		var logoFrame;
+		logoUploadBtn.addEventListener('click', function (e) {
+			e.preventDefault();
+			if (logoFrame) {
+				logoFrame.open();
+				return;
+			}
+			logoFrame = wp.media({
+				title: 'Select Dashboard Logo',
+				button: { text: 'Use Logo' },
+				multiple: false,
+				library: { type: 'image' },
+			});
+			logoFrame.on('select', function () {
+				var att = logoFrame.state().get('selection').first();
+				var data = att ? att.toJSON() : null;
+				if (data && data.url) {
+					logoUrlInput.value = data.url;
+				}
+			});
+			logoFrame.open();
+		});
+	}
+	if (logoResetBtn && logoUrlInput) {
+		logoResetBtn.addEventListener('click', function () {
+			logoUrlInput.value = '';
+		});
+	}
+
 	if (typeof pingcAdmin === 'undefined') {
 		return;
 	}

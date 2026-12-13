@@ -109,6 +109,16 @@ class PingC_Activator {
 			'shop_open_time'        => '09:00',
 			'shop_close_time'       => '22:00',
 			'shop_closed_notice'    => 'Currently closed. Orders placed now will be processed when we open.',
+			'dashboard_brand_name'  => 'PingCommerce',
+			'dashboard_logo_url'    => '',
+			'primary_color'         => '#16a36a',
+			'grid_columns'          => '4',
+			'card_radius'           => '14',
+			'card_image_ratio'      => '4/3',
+			'card_cta_label'        => 'Add to Cart',
+			'card_show_category'    => 1,
+			'card_show_stock'       => 1,
+			'card_show_excerpt'     => 0,
 		);
 	}
 

@@ -85,6 +85,7 @@ class PingC_Frontend {
 			array(),
 			PINGC_VERSION
 		);
+		wp_add_inline_style( 'pingc-frontend', pingc_get_appearance_css( '.pingc-store' ) );
 
 		wp_enqueue_script(
 			'pingc-frontend',

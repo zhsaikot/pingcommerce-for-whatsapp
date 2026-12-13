@@ -84,3 +84,46 @@ function pingc_format_price( $amount ) {
 	}
 	return $symbol . $num;
 }
+
+/**
+ * Build scoped CSS custom properties from Appearance settings.
+ *
+ * @param string $scope CSS selector scope ('.pingc-admin' or '.pingc-store').
+ * @return string
+ */
+function pingc_get_appearance_css( $scope = '.pingc-store' ) {
+	$settings = pingc_get_settings();
+	$hex      = sanitize_hex_color( $settings['primary_color'] );
+	if ( ! $hex ) {
+		$hex = '#16a36a';
+	}
+
+	$r = hexdec( substr( $hex, 1, 2 ) );
+	$g = hexdec( substr( $hex, 3, 2 ) );
+	$b = hexdec( substr( $hex, 5, 2 ) );
+
+	$hover_hex = sprintf( '#%02x%02x%02x', max( 0, (int) round( $r * 0.78 ) ), max( 0, (int) round( $g * 0.78 ) ), max( 0, (int) round( $b * 0.78 ) ) );
+	$soft_hex  = sprintf( '#%02x%02x%02x', min( 255, (int) round( $r + ( 255 - $r ) * 0.88 ) ), min( 255, (int) round( $g + ( 255 - $g ) * 0.88 ) ), min( 255, (int) round( $b + ( 255 - $b ) * 0.88 ) ) );
+
+	$radius = absint( $settings['card_radius'] );
+	if ( ! in_array( $radius, array( 8, 14, 20 ), true ) ) {
+		$radius = 14;
+	}
+	$allowed_ratios = array( '4/3', '1/1', '4/5' );
+	$ratio          = in_array( $settings['card_image_ratio'], $allowed_ratios, true ) ? $settings['card_image_ratio'] : '4/3';
+	$cols_setting   = $settings['grid_columns'];
+	$grid_cols      = in_array( $cols_setting, array( '3', '4' ), true )
+		? 'repeat(' . $cols_setting . ', minmax(0, 1fr))'
+		: 'repeat(auto-fill, minmax(235px, 1fr))';
+
+	return sprintf(
+		'%1$s{--pc-green:%2$s;--pc-green-hover:%3$s;--pc-green-soft:%4$s;--pc-card-radius:%5$dpx;--pc-card-ratio:%6$s;--pc-grid-cols:%7$s;}',
+		$scope,
+		$hex,
+		$hover_hex,
+		$soft_hex,
+		$radius,
+		$ratio,
+		$grid_cols
+	);
+}
