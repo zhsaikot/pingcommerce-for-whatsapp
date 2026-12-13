@@ -18,9 +18,12 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 	<div class="pingc-invoice">
 		<div class="pingc-invoice__head">
-			<div>
-				<h1><?php echo esc_html( $settings['store_name'] ); ?></h1>
-				<p><?php esc_html_e( 'Order Invoice', 'pingcommerce-for-whatsapp' ); ?></p>
+			<div style="display:flex;align-items:center;gap:12px;">
+				<img src="<?php echo esc_url( PINGC_PLUGIN_URL . 'assets/images/pingcommerce-icon.svg' ); ?>" alt="" width="30" height="30" />
+				<div>
+					<h1 style="margin:0;"><?php echo esc_html( $settings['store_name'] ); ?></h1>
+					<p style="margin:2px 0 0;"><?php esc_html_e( 'Order Invoice', 'pingcommerce-for-whatsapp' ); ?></p>
+				</div>
 			</div>
 			<div class="pingc-invoice__meta">
 				<strong>#<?php echo esc_html( $order['order_number'] ); ?></strong><br />

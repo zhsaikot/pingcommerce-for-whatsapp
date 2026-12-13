@@ -21,6 +21,7 @@ class PingC_Admin_Menu {
 	 */
 	public static function init() {
 		add_action( 'admin_menu', array( __CLASS__, 'register_menus' ) );
+		add_action( 'admin_head', array( __CLASS__, 'menu_icon_styles' ) );
 		add_action( 'admin_enqueue_scripts', array( __CLASS__, 'enqueue_assets' ) );
 		add_action( 'admin_post_pingc_save_settings', array( __CLASS__, 'handle_save_settings' ) );
 		add_action( 'admin_post_pingc_export_csv', array( __CLASS__, 'handle_csv_export' ) );
@@ -38,7 +39,7 @@ class PingC_Admin_Menu {
 			'manage_options',
 			'pingc-overview',
 			array( __CLASS__, 'render_overview' ),
-			'dashicons-whatsapp',
+			PINGC_PLUGIN_URL . 'assets/images/pingcommerce-icon.svg',
 			56
 		);
 
@@ -85,6 +86,15 @@ class PingC_Admin_Menu {
 			'pingc-invoice',
 			array( __CLASS__, 'render_invoice' )
 		);
+	}
+
+	/**
+	 * Keep the custom SVG sidebar icon crisp across all WP Admin screens.
+	 *
+	 * @return void
+	 */
+	public static function menu_icon_styles() {
+		echo '<style>#adminmenu .toplevel_page_pingc-overview .wp-menu-image img{width:20px;height:20px;padding:7px 0;opacity:1;}</style>';
 	}
 
 	/**
