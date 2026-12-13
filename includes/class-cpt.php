@@ -57,7 +57,10 @@ class PingC_CPT {
 				'show_in_menu'       => false,
 				'show_in_rest'       => true,
 				'supports'           => array( 'title', 'editor', 'thumbnail', 'excerpt' ),
-				'rewrite'            => array( 'slug' => 'shop-item' ),
+				'rewrite'            => array(
+					'slug'       => 'product',
+					'with_front' => false,
+				),
 				'menu_icon'          => 'dashicons-cart',
 			)
 		);
@@ -83,9 +86,17 @@ class PingC_CPT {
 				'show_ui'           => true,
 				'show_admin_column' => true,
 				'show_in_rest'      => true,
-				'rewrite'           => array( 'slug' => 'shop-category' ),
+				'rewrite'           => array(
+					'slug'       => 'product-category',
+					'with_front' => false,
+				),
 			)
 		);
+
+		if ( '1.0.1' !== get_option( 'pingc_rewrite_version' ) ) {
+			flush_rewrite_rules( false );
+			update_option( 'pingc_rewrite_version', '1.0.1' );
+		}
 	}
 
 	/**
