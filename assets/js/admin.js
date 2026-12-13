@@ -212,6 +212,195 @@
 		});
 	});
 
+	// Manual Order Entry Modal
+	var manualModal = document.getElementById('pingc-manual-order-modal');
+	var openManualBtn = document.getElementById('pingc-open-manual-order');
+	var manualForm = document.getElementById('pingc-manual-order-form');
+	var manualItems = document.getElementById('pingc-manual-items');
+	var manualItemTpl = document.getElementById('pingc-manual-item-tpl');
+	var addManualItemBtn = document.getElementById('pingc-manual-add-item');
+	var manualDeliverySel = document.getElementById('pingc_m_delivery');
+	var manualTotalEl = document.getElementById('pingc-manual-total-val');
+	var manualErrEl = document.getElementById('pingc-manual-error');
+
+	if (manualModal && openManualBtn && manualForm && manualItems && manualItemTpl) {
+		var closeManualModal = function () {
+			manualModal.setAttribute('hidden', 'hidden');
+		};
+
+		var updateManualTotal = function () {
+			var subtotal = 0;
+			manualItems.querySelectorAll('.pingc-manual-item-row').forEach(function (row) {
+				var prodSel = row.querySelector('.pingc-m-prod');
+				var varSel = row.querySelector('.pingc-m-var');
+				var qtyInput = row.querySelector('.pingc-m-qty');
+				if (!prodSel || !prodSel.value) {
+					return;
+				}
+				var prodOpt = prodSel.options[prodSel.selectedIndex];
+				var unitPrice = Number((prodOpt && prodOpt.getAttribute('data-price')) || 0);
+				if (varSel && !varSel.hidden && varSel.selectedIndex >= 0) {
+					var vOpt = varSel.options[varSel.selectedIndex];
+					if (vOpt && vOpt.getAttribute('data-price')) {
+						unitPrice = Number(vOpt.getAttribute('data-price'));
+					}
+				}
+				var qty = Math.max(1, parseInt((qtyInput && qtyInput.value) || '1', 10));
+				subtotal += unitPrice * qty;
+			});
+			var delOpt = manualDeliverySel ? manualDeliverySel.options[manualDeliverySel.selectedIndex] : null;
+			var fee = Number((delOpt && delOpt.getAttribute('data-fee')) || 0);
+			if (manualTotalEl) {
+				manualTotalEl.textContent = (subtotal + fee).toLocaleString();
+			}
+		};
+
+		var addManualRow = function () {
+			manualItems.appendChild(manualItemTpl.content.cloneNode(true));
+			updateManualTotal();
+		};
+
+		openManualBtn.addEventListener('click', function () {
+			if (manualItems.querySelectorAll('.pingc-manual-item-row').length === 0) {
+				addManualRow();
+			}
+			if (manualErrEl) {
+				manualErrEl.setAttribute('hidden', 'hidden');
+			}
+			manualModal.removeAttribute('hidden');
+		});
+
+		manualModal.querySelectorAll('.pingc-modal__close, .pingc-modal__backdrop, .pingc-manual-cancel').forEach(function (el) {
+			el.addEventListener('click', closeManualModal);
+		});
+
+		if (addManualItemBtn) {
+			addManualItemBtn.addEventListener('click', addManualRow);
+		}
+		if (manualDeliverySel) {
+			manualDeliverySel.addEventListener('change', updateManualTotal);
+		}
+
+		manualItems.addEventListener('change', function (e) {
+			if (e.target && e.target.classList.contains('pingc-m-prod')) {
+				var row = e.target.closest('.pingc-manual-item-row');
+				var varSel = row ? row.querySelector('.pingc-m-var') : null;
+				var opt = e.target.options[e.target.selectedIndex];
+				if (varSel) {
+					varSel.textContent = '';
+					var rawVars = opt ? opt.getAttribute('data-vars') : '';
+					var parsed = [];
+					if (rawVars) {
+						try { parsed = JSON.parse(rawVars); } catch (err) { parsed = []; }
+					}
+					if (Array.isArray(parsed) && parsed.length > 0) {
+						parsed.forEach(function (v) {
+							var o = document.createElement('option');
+							o.value = v.label || '';
+							o.setAttribute('data-price', String(v.price || 0));
+							o.textContent = (v.label || '') + ' (' + v.price + ')';
+							varSel.appendChild(o);
+						});
+						varSel.removeAttribute('hidden');
+					} else {
+						varSel.setAttribute('hidden', 'hidden');
+					}
+				}
+			}
+			updateManualTotal();
+		});
+
+		manualItems.addEventListener('input', updateManualTotal);
+		manualItems.addEventListener('click', function (e) {
+			if (e.target && e.target.classList.contains('pingc-manual-rm-item')) {
+				var row = e.target.closest('.pingc-manual-item-row');
+				if (row && manualItems.querySelectorAll('.pingc-manual-item-row').length > 1) {
+					row.remove();
+					updateManualTotal();
+				}
+			}
+		});
+
+		manualForm.addEventListener('submit', function (e) {
+			e.preventDefault();
+			var submitBtn = document.getElementById('pingc-manual-submit');
+			if (manualErrEl) {
+				manualErrEl.setAttribute('hidden', 'hidden');
+			}
+
+			var items = [];
+			manualItems.querySelectorAll('.pingc-manual-item-row').forEach(function (row) {
+				var prodSel = row.querySelector('.pingc-m-prod');
+				var varSel = row.querySelector('.pingc-m-var');
+				var qtyInput = row.querySelector('.pingc-m-qty');
+				if (prodSel && prodSel.value) {
+					items.push({
+						product_id: parseInt(prodSel.value, 10),
+						variation: (varSel && !varSel.hidden) ? varSel.value : '',
+						qty: Math.max(1, parseInt((qtyInput && qtyInput.value) || '1', 10)),
+					});
+				}
+			});
+
+			if (items.length === 0) {
+				if (manualErrEl) {
+					manualErrEl.textContent = 'Please select at least one product.';
+					manualErrEl.removeAttribute('hidden');
+				}
+				return;
+			}
+
+			var fd = new FormData(manualForm);
+			if (submitBtn) {
+				submitBtn.disabled = true;
+			}
+
+			fetch(pingcAdmin.restUrl + '/admin/orders', {
+				method: 'POST',
+				headers: {
+					'X-WP-Nonce': pingcAdmin.nonce,
+					'Content-Type': 'application/json',
+				},
+				body: JSON.stringify({
+					customer_name: fd.get('customer_name'),
+					phone: fd.get('phone'),
+					address: fd.get('address'),
+					delivery_method: fd.get('delivery_method'),
+					payment_method: fd.get('payment_method'),
+					status: fd.get('status'),
+					trxid: fd.get('trxid'),
+					order_note: fd.get('order_note'),
+					items: items,
+				}),
+			})
+				.then(function (r) {
+					return r.json().then(function (d) { return { ok: r.ok, data: d }; });
+				})
+				.then(function (res) {
+					if (submitBtn) {
+						submitBtn.disabled = false;
+					}
+					if (!res.ok) {
+						if (manualErrEl) {
+							manualErrEl.textContent = (res.data && res.data.message) ? res.data.message : pingcAdmin.i18n.error;
+							manualErrEl.removeAttribute('hidden');
+						}
+						return;
+					}
+					window.location.reload();
+				})
+				.catch(function () {
+					if (submitBtn) {
+						submitBtn.disabled = false;
+					}
+					if (manualErrEl) {
+						manualErrEl.textContent = pingcAdmin.i18n.error;
+						manualErrEl.removeAttribute('hidden');
+					}
+				});
+		});
+	}
+
 	if (saveStatusBtn) {
 		saveStatusBtn.addEventListener('click', function () {
 			if (!currentOrderId) {

@@ -68,6 +68,16 @@ class PingC_REST_API {
 				'permission_callback' => array( __CLASS__, 'admin_permission' ),
 			)
 		);
+
+		register_rest_route(
+			'pingc/v1',
+			'/admin/orders',
+			array(
+				'methods'             => WP_REST_Server::CREATABLE,
+				'callback'            => array( __CLASS__, 'create_manual_order' ),
+				'permission_callback' => array( __CLASS__, 'admin_permission' ),
+			)
+		);
 	}
 
 	/**
@@ -213,5 +223,51 @@ class PingC_REST_API {
 	 */
 	public static function import_demo() {
 		return rest_ensure_response( PingC_Demo_Importer::import() );
+	}
+
+	/**
+	 * Create a manual order from WP Admin.
+	 *
+	 * @param WP_REST_Request $request Request object.
+	 * @return WP_REST_Response|WP_Error
+	 */
+	public static function create_manual_order( $request ) {
+		$params = $request->get_json_params();
+		if ( ! is_array( $params ) ) {
+			$params = $request->get_params();
+		}
+
+		$name    = isset( $params['customer_name'] ) ? sanitize_text_field( $params['customer_name'] ) : '';
+		$phone   = isset( $params['phone'] ) ? sanitize_text_field( $params['phone'] ) : '';
+		$address = isset( $params['address'] ) ? sanitize_textarea_field( $params['address'] ) : '';
+
+		if ( '' === $name || '' === $phone || '' === $address ) {
+			return new WP_Error( 'missing_fields', __( 'Please fill in customer name, phone number, and address.', 'pingcommerce-for-whatsapp' ), array( 'status' => 400 ) );
+		}
+
+		$result = PingC_Order_Manager::create_order(
+			array(
+				'customer_name'   => $name,
+				'phone'           => $phone,
+				'address'         => $address,
+				'district'        => isset( $params['district'] ) ? sanitize_text_field( $params['district'] ) : '',
+				'delivery_method' => isset( $params['delivery_method'] ) ? sanitize_key( $params['delivery_method'] ) : 'inside_dhaka',
+				'payment_method'  => isset( $params['payment_method'] ) ? sanitize_key( $params['payment_method'] ) : 'cod',
+				'trxid'           => isset( $params['trxid'] ) ? sanitize_text_field( $params['trxid'] ) : '',
+				'order_note'      => isset( $params['order_note'] ) ? sanitize_textarea_field( $params['order_note'] ) : '',
+				'items'           => isset( $params['items'] ) && is_array( $params['items'] ) ? $params['items'] : array(),
+			)
+		);
+
+		if ( is_wp_error( $result ) ) {
+			return $result;
+		}
+
+		$initial_status = isset( $params['status'] ) ? sanitize_key( $params['status'] ) : 'new';
+		if ( 'new' !== $initial_status && ! empty( $result['order_id'] ) ) {
+			PingC_Order_Manager::update_status( (int) $result['order_id'], $initial_status );
+		}
+
+		return rest_ensure_response( $result );
 	}
 }
