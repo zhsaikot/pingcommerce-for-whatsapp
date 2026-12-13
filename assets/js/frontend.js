@@ -120,6 +120,21 @@
 		totalEl.textContent = fmt(getSubtotal() + fee);
 	}
 
+	// Single product gallery thumbnail switcher
+	var mainImg = document.getElementById('pingc-main-img');
+	if (mainImg) {
+		document.querySelectorAll('.pingc-single-thumb').forEach(function (thumb) {
+			thumb.addEventListener('click', function () {
+				var src = thumb.getAttribute('data-src');
+				if (src) {
+					mainImg.src = src;
+					document.querySelectorAll('.pingc-single-thumb').forEach(function (t) { t.classList.remove('is-active'); });
+					thumb.classList.add('is-active');
+				}
+			});
+		});
+	}
+
 	// Variation price preview on cards
 	document.querySelectorAll('.pingc-var-select').forEach(function (sel) {
 		sel.addEventListener('change', function () {
