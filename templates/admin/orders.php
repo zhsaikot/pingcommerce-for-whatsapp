@@ -75,9 +75,13 @@ include PINGC_PLUGIN_DIR . 'templates/admin/layout-header.php';
 							</td>
 							<td><strong><?php echo esc_html( pingc_format_price( $pingc_o['total'] ) ); ?></strong></td>
 							<td>
-								<span class="pingc-badge pingc-badge--<?php echo esc_attr( $pingc_o['status'] ); ?>" data-row-badge="<?php echo esc_attr( (string) $pingc_o['id'] ); ?>">
-									<?php echo esc_html( isset( $statuses[ $pingc_o['status'] ] ) ? $statuses[ $pingc_o['status'] ] : ucfirst( $pingc_o['status'] ) ); ?>
-								</span>
+								<select class="pingc-status-select pingc-status-select--<?php echo esc_attr( $pingc_o['status'] ); ?>" data-order-id="<?php echo esc_attr( (string) $pingc_o['id'] ); ?>" aria-label="<?php esc_attr_e( 'Order status', 'pingcommerce-for-whatsapp' ); ?>">
+									<?php foreach ( $statuses as $pingc_skey => $pingc_slabel ) : ?>
+										<option value="<?php echo esc_attr( $pingc_skey ); ?>" <?php selected( $pingc_o['status'], $pingc_skey ); ?>>
+											<?php echo esc_html( $pingc_slabel ); ?>
+										</option>
+									<?php endforeach; ?>
+								</select>
 							</td>
 							<td><?php echo esc_html( mysql2date( 'M j, g:i a', $pingc_o['created_at'] ) ); ?></td>
 							<td>

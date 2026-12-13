@@ -141,6 +141,28 @@
 	color: var(--pc-ink);
 	background: #ffffff;
 }
+.wp-core-ui .pingc-admin select.pingc-input,
+.wp-core-ui .pingc-admin select.pingc-status-select {
+	background-image: none;
+	padding-right: 12px;
+}
+.wp-core-ui .pingc-admin select.pingc-status-select {
+	padding: 5px 12px;
+	min-height: 0;
+	line-height: 1.4;
+	border-radius: 999px;
+	border: 1px solid transparent;
+	font-size: 12px;
+	font-weight: 600;
+	cursor: pointer;
+	width: auto;
+}
+.wp-core-ui .pingc-admin select.pingc-status-select:focus { outline: none; box-shadow: 0 0 0 2px rgba(22, 163, 106, 0.25); }
+.wp-core-ui .pingc-admin select.pingc-status-select--new { color: #4778ed; background-color: #edf2ff; }
+.wp-core-ui .pingc-admin select.pingc-status-select--confirmed { color: #805ad5; background-color: #f2edff; }
+.wp-core-ui .pingc-admin select.pingc-status-select--preparing { color: #d58a18; background-color: #fff5df; }
+.wp-core-ui .pingc-admin select.pingc-status-select--delivered { color: #087d50; background-color: #e8f7ef; }
+.wp-core-ui .pingc-admin select.pingc-status-select--cancelled { color: #d84e55; background-color: #fff0f0; }
 .pingc-input:focus { outline: none; border-color: var(--pc-green); }
 
 .pingc-notice--success {

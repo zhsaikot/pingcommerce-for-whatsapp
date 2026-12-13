@@ -401,6 +401,36 @@
 		});
 	}
 
+	// Inline Status Dropdown in Orders Table
+	document.querySelectorAll('.pingc-status-select').forEach(function (sel) {
+		sel.addEventListener('change', function () {
+			var oid = parseInt(sel.getAttribute('data-order-id'), 10);
+			var newStatus = sel.value;
+			if (!oid) {
+				return;
+			}
+			sel.disabled = true;
+			fetch(pingcAdmin.restUrl + '/orders/' + oid + '/status', {
+				method: 'POST',
+				headers: {
+					'X-WP-Nonce': pingcAdmin.nonce,
+					'Content-Type': 'application/json',
+				},
+				body: JSON.stringify({ status: newStatus }),
+			})
+				.then(function (r) { return r.json(); })
+				.then(function (res) {
+					sel.disabled = false;
+					if (res.success) {
+						sel.className = 'pingc-status-select pingc-status-select--' + newStatus;
+					}
+				})
+				.catch(function () {
+					sel.disabled = false;
+				});
+		});
+	});
+
 	if (saveStatusBtn) {
 		saveStatusBtn.addEventListener('click', function () {
 			if (!currentOrderId) {
@@ -418,10 +448,10 @@
 				.then(function (r) { return r.json(); })
 				.then(function (res) {
 					if (res.success) {
-						var badge = document.querySelector('[data-row-badge="' + currentOrderId + '"]');
-						if (badge) {
-							badge.className = 'pingc-badge pingc-badge--' + newStatus;
-							badge.textContent = newStatus.charAt(0).toUpperCase() + newStatus.slice(1);
+						var rowSel = document.querySelector('.pingc-status-select[data-order-id="' + currentOrderId + '"]');
+						if (rowSel) {
+							rowSel.value = newStatus;
+							rowSel.className = 'pingc-status-select pingc-status-select--' + newStatus;
 						}
 						closeModal();
 					}
