@@ -73,6 +73,47 @@
 		});
 	}
 
+	// Visual Variation Repeater
+	var addVarBtn = document.getElementById('pingc-add-variation');
+	var varRows = document.getElementById('pingc-var-rows');
+	var varEmpty = document.getElementById('pingc-var-empty');
+	var varTpl = document.getElementById('pingc-variation-row-tpl');
+	if (addVarBtn && varRows && varTpl) {
+		var toggleVarEmpty = function () {
+			if (!varEmpty) {
+				return;
+			}
+			var hasRows = varRows.querySelectorAll('.pingc-var-row').length > 0;
+			if (hasRows) {
+				varEmpty.setAttribute('hidden', 'hidden');
+			} else {
+				varEmpty.removeAttribute('hidden');
+			}
+		};
+
+		addVarBtn.addEventListener('click', function () {
+			var clone = varTpl.content.cloneNode(true);
+			varRows.appendChild(clone);
+			toggleVarEmpty();
+			var rows = varRows.querySelectorAll('.pingc-var-row');
+			var lastRow = rows[rows.length - 1];
+			var labelInput = lastRow ? lastRow.querySelector('input[name="pingc_var_label[]"]') : null;
+			if (labelInput) {
+				labelInput.focus();
+			}
+		});
+
+		varRows.addEventListener('click', function (e) {
+			if (e.target && e.target.classList.contains('pingc-var-remove')) {
+				var row = e.target.closest('.pingc-var-row');
+				if (row) {
+					row.remove();
+					toggleVarEmpty();
+				}
+			}
+		});
+	}
+
 	if (typeof pingcAdmin === 'undefined') {
 		return;
 	}

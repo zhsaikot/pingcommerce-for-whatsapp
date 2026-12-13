@@ -249,8 +249,56 @@
 	cursor: pointer;
 	padding: 0;
 }
+.pingc-var-empty[hidden] { display: none; }
+.pingc-var-empty {
+	margin: 0 0 8px;
+	padding: 10px 12px;
+	background: #f5f7fb;
+	border: 1px dashed #d5dbe6;
+	border-radius: 8px;
+	font-size: 13px;
+	color: #778196;
+}
+.pingc-var-rows {
+	display: flex;
+	flex-direction: column;
+	gap: 10px;
+	margin-bottom: 10px;
+}
+.pingc-var-row {
+	display: grid;
+	grid-template-columns: 1fr 140px 36px;
+	gap: 10px;
+	align-items: center;
+}
+.pingc-var-row .pingc-input {
+	border-radius: 8px;
+}
+.pingc-var-row .pingc-input:focus {
+	outline: none;
+	border-color: #16a36a;
+	box-shadow: 0 0 0 1px #16a36a;
+}
+.pingc-var-remove {
+	width: 36px;
+	height: 36px;
+	border-radius: 8px;
+	border: 1px solid #e7ebf2;
+	background: #ffffff;
+	color: #778196;
+	font-size: 18px;
+	line-height: 1;
+	cursor: pointer;
+	padding: 0;
+}
+.pingc-var-remove:hover {
+	background: #fff0f0;
+	border-color: #f3c4c7;
+	color: #d84e55;
+}
 @media (max-width: 782px) {
 	.pingc-meta-grid { grid-template-columns: 1fr; }
+	.pingc-var-row { grid-template-columns: 1fr 110px 36px; }
 }
 @media print {
 	.no-print, #adminmenumain, #wpadminbar, #wpfooter { display: none !important; }

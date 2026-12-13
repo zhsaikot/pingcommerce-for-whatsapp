@@ -178,10 +178,42 @@ class PingC_CPT {
 				</div>
 			</div>
 
-			<div class="pingc-meta-field pingc-meta-field--full">
-				<label for="pingc_variations"><?php esc_html_e( 'Variations (JSON)', 'pingcommerce-for-whatsapp' ); ?></label>
-				<textarea id="pingc_variations" name="pingc_variations" rows="3" class="pingc-input code" placeholder='[{"label":"500g","price":650},{"label":"1kg","price":1250}]'><?php echo esc_textarea( $variations ); ?></textarea>
-				<p class="description"><?php esc_html_e( 'JSON array of {"label":"...", "price":123} for Size, Weight, or Colour.', 'pingcommerce-for-whatsapp' ); ?></p>
+			<div class="pingc-meta-field pingc-meta-field--full" id="pingc-variations-wrap">
+				<label><?php esc_html_e( 'Variations (Optional)', 'pingcommerce-for-whatsapp' ); ?></label>
+				<?php
+				$decoded_vars = $variations ? json_decode( (string) $variations, true ) : array();
+				if ( ! is_array( $decoded_vars ) ) {
+					$decoded_vars = array();
+				}
+				?>
+				<p id="pingc-var-empty" class="pingc-var-empty" <?php echo ! empty( $decoded_vars ) ? 'hidden' : ''; ?>>
+					<?php esc_html_e( "No variations added. Click '+ Add Variation' to add Size, Weight, or Colour options.", 'pingcommerce-for-whatsapp' ); ?>
+				</p>
+				<div id="pingc-var-rows" class="pingc-var-rows">
+					<?php foreach ( $decoded_vars as $pingc_var ) : ?>
+						<?php
+						$pingc_v_label = isset( $pingc_var['label'] ) ? (string) $pingc_var['label'] : '';
+						$pingc_v_price = isset( $pingc_var['price'] ) ? (string) $pingc_var['price'] : '';
+						?>
+						<div class="pingc-var-row">
+							<input type="text" name="pingc_var_label[]" value="<?php echo esc_attr( $pingc_v_label ); ?>" class="pingc-input" placeholder="<?php esc_attr_e( 'e.g., 500g, 1kg, Red - L', 'pingcommerce-for-whatsapp' ); ?>" />
+							<input type="number" step="0.01" min="0" name="pingc_var_price[]" value="<?php echo esc_attr( $pingc_v_price ); ?>" class="pingc-input" placeholder="<?php esc_attr_e( 'e.g., 650', 'pingcommerce-for-whatsapp' ); ?>" />
+							<button type="button" class="pingc-var-remove" aria-label="<?php esc_attr_e( 'Remove variation', 'pingcommerce-for-whatsapp' ); ?>">&times;</button>
+						</div>
+					<?php endforeach; ?>
+				</div>
+				<div>
+					<button type="button" id="pingc-add-variation" class="button button-secondary">
+						<?php esc_html_e( '+ Add Variation', 'pingcommerce-for-whatsapp' ); ?>
+					</button>
+				</div>
+				<template id="pingc-variation-row-tpl">
+					<div class="pingc-var-row">
+						<input type="text" name="pingc_var_label[]" value="" class="pingc-input" placeholder="<?php esc_attr_e( 'e.g., 500g, 1kg, Red - L', 'pingcommerce-for-whatsapp' ); ?>" />
+						<input type="number" step="0.01" min="0" name="pingc_var_price[]" value="" class="pingc-input" placeholder="<?php esc_attr_e( 'e.g., 650', 'pingcommerce-for-whatsapp' ); ?>" />
+						<button type="button" class="pingc-var-remove" aria-label="<?php esc_attr_e( 'Remove variation', 'pingcommerce-for-whatsapp' ); ?>">&times;</button>
+					</div>
+				</template>
 			</div>
 		</div>
 		<?php
@@ -213,23 +245,23 @@ class PingC_CPT {
 		$stock      = isset( $_POST['pingc_stock'] ) ? absint( wp_unslash( $_POST['pingc_stock'] ) ) : 0;
 		$sku        = isset( $_POST['pingc_sku'] ) ? sanitize_text_field( wp_unslash( $_POST['pingc_sku'] ) ) : '';
 		$gallery    = isset( $_POST['pingc_gallery'] ) ? sanitize_text_field( wp_unslash( $_POST['pingc_gallery'] ) ) : '';
-		$raw_vars   = isset( $_POST['pingc_variations'] ) ? sanitize_textarea_field( wp_unslash( $_POST['pingc_variations'] ) ) : '';
 
-		$clean_vars = '';
-		if ( '' !== $raw_vars ) {
-			$decoded = json_decode( $raw_vars, true );
-			if ( is_array( $decoded ) ) {
-				$sanitized = array();
-				foreach ( $decoded as $var ) {
-					if ( ! empty( $var['label'] ) ) {
-						$sanitized[] = array(
-							'label' => sanitize_text_field( $var['label'] ),
-							'price' => isset( $var['price'] ) ? floatval( $var['price'] ) : $price,
-						);
-					}
-				}
-				$clean_vars = wp_json_encode( $sanitized );
+		// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
+		$raw_labels = isset( $_POST['pingc_var_label'] ) && is_array( $_POST['pingc_var_label'] ) ? wp_unslash( $_POST['pingc_var_label'] ) : array();
+		// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
+		$raw_prices = isset( $_POST['pingc_var_price'] ) && is_array( $_POST['pingc_var_price'] ) ? wp_unslash( $_POST['pingc_var_price'] ) : array();
+
+		$sanitized_vars = array();
+		foreach ( $raw_labels as $idx => $raw_label ) {
+			$label = sanitize_text_field( (string) $raw_label );
+			if ( '' === trim( $label ) ) {
+				continue;
 			}
+			$var_price        = isset( $raw_prices[ $idx ] ) && '' !== $raw_prices[ $idx ] ? max( 0, floatval( $raw_prices[ $idx ] ) ) : max( 0, $price );
+			$sanitized_vars[] = array(
+				'label' => $label,
+				'price' => $var_price,
+			);
 		}
 
 		update_post_meta( $post_id, '_pingc_price', max( 0, $price ) );
@@ -237,7 +269,11 @@ class PingC_CPT {
 		update_post_meta( $post_id, '_pingc_stock', $stock );
 		update_post_meta( $post_id, '_pingc_sku', $sku );
 		update_post_meta( $post_id, '_pingc_gallery', $gallery );
-		update_post_meta( $post_id, '_pingc_variations', $clean_vars );
+		if ( ! empty( $sanitized_vars ) ) {
+			update_post_meta( $post_id, '_pingc_variations', wp_json_encode( $sanitized_vars ) );
+		} else {
+			delete_post_meta( $post_id, '_pingc_variations' );
+		}
 	}
 
 	/**
