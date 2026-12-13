@@ -21,6 +21,7 @@ class PingC_CPT {
 	 */
 	public static function init() {
 		add_action( 'init', array( __CLASS__, 'register_post_type' ) );
+		add_filter( 'use_block_editor_for_post_type', array( __CLASS__, 'disable_gutenberg_for_product' ), 10, 2 );
 		add_action( 'add_meta_boxes', array( __CLASS__, 'add_meta_boxes' ) );
 		add_action( 'save_post_pingc_product', array( __CLASS__, 'save_product_meta' ) );
 		add_filter( 'manage_pingc_product_posts_columns', array( __CLASS__, 'product_columns' ) );
@@ -88,6 +89,20 @@ class PingC_CPT {
 	}
 
 	/**
+	 * Disable Gutenberg Block Editor for pingc_product so meta fields appear directly below description.
+	 *
+	 * @param bool   $use_block_editor Whether to use block editor.
+	 * @param string $post_type        Current post type.
+	 * @return bool
+	 */
+	public static function disable_gutenberg_for_product( $use_block_editor, $post_type ) {
+		if ( 'pingc_product' === $post_type ) {
+			return false;
+		}
+		return $use_block_editor;
+	}
+
+	/**
 	 * Register product details meta box.
 	 *
 	 * @return void
@@ -122,39 +137,53 @@ class PingC_CPT {
 		if ( '' === $stock ) {
 			$stock = 10;
 		}
+		$gallery_ids = array_filter( array_map( 'absint', explode( ',', (string) $gallery ) ) );
 		?>
-		<table class="form-table" role="presentation">
-			<tr>
-				<th><label for="pingc_price"><?php esc_html_e( 'Regular Price', 'pingcommerce-for-whatsapp' ); ?></label></th>
-				<td><input type="number" step="0.01" min="0" id="pingc_price" name="pingc_price" value="<?php echo esc_attr( $price ); ?>" class="regular-text" required /></td>
-			</tr>
-			<tr>
-				<th><label for="pingc_sale_price"><?php esc_html_e( 'Sale Price (Optional)', 'pingcommerce-for-whatsapp' ); ?></label></th>
-				<td><input type="number" step="0.01" min="0" id="pingc_sale_price" name="pingc_sale_price" value="<?php echo esc_attr( $sale_price ); ?>" class="regular-text" /></td>
-			</tr>
-			<tr>
-				<th><label for="pingc_stock"><?php esc_html_e( 'Stock Quantity', 'pingcommerce-for-whatsapp' ); ?></label></th>
-				<td><input type="number" min="0" id="pingc_stock" name="pingc_stock" value="<?php echo esc_attr( $stock ); ?>" class="small-text" /></td>
-			</tr>
-			<tr>
-				<th><label for="pingc_sku"><?php esc_html_e( 'SKU', 'pingcommerce-for-whatsapp' ); ?></label></th>
-				<td><input type="text" id="pingc_sku" name="pingc_sku" value="<?php echo esc_attr( $sku ); ?>" class="regular-text" /></td>
-			</tr>
-			<tr>
-				<th><label for="pingc_gallery"><?php esc_html_e( 'Gallery Attachment IDs', 'pingcommerce-for-whatsapp' ); ?></label></th>
-				<td>
-					<input type="text" id="pingc_gallery" name="pingc_gallery" value="<?php echo esc_attr( $gallery ); ?>" class="regular-text" placeholder="12,15,18" />
-					<p class="description"><?php esc_html_e( 'Comma-separated media attachment IDs.', 'pingcommerce-for-whatsapp' ); ?></p>
-				</td>
-			</tr>
-			<tr>
-				<th><label for="pingc_variations"><?php esc_html_e( 'Variations (JSON)', 'pingcommerce-for-whatsapp' ); ?></label></th>
-				<td>
-					<textarea id="pingc_variations" name="pingc_variations" rows="4" class="large-text code" placeholder='[{"label":"500g","price":650},{"label":"1kg","price":1250}]'><?php echo esc_textarea( $variations ); ?></textarea>
-					<p class="description"><?php esc_html_e( 'JSON array of {"label":"...", "price":123} for Size, Weight, or Colour.', 'pingcommerce-for-whatsapp' ); ?></p>
-				</td>
-			</tr>
-		</table>
+		<div class="pingc-meta-grid">
+			<div class="pingc-meta-field">
+				<label for="pingc_price"><?php esc_html_e( 'Regular Price', 'pingcommerce-for-whatsapp' ); ?></label>
+				<input type="number" step="0.01" min="0" id="pingc_price" name="pingc_price" value="<?php echo esc_attr( $price ); ?>" class="pingc-input" required />
+			</div>
+			<div class="pingc-meta-field">
+				<label for="pingc_sale_price"><?php esc_html_e( 'Sale Price (Optional)', 'pingcommerce-for-whatsapp' ); ?></label>
+				<input type="number" step="0.01" min="0" id="pingc_sale_price" name="pingc_sale_price" value="<?php echo esc_attr( $sale_price ); ?>" class="pingc-input" />
+			</div>
+			<div class="pingc-meta-field">
+				<label for="pingc_stock"><?php esc_html_e( 'Stock Quantity', 'pingcommerce-for-whatsapp' ); ?></label>
+				<input type="number" min="0" id="pingc_stock" name="pingc_stock" value="<?php echo esc_attr( $stock ); ?>" class="pingc-input" />
+			</div>
+			<div class="pingc-meta-field">
+				<label for="pingc_sku"><?php esc_html_e( 'SKU', 'pingcommerce-for-whatsapp' ); ?></label>
+				<input type="text" id="pingc_sku" name="pingc_sku" value="<?php echo esc_attr( $sku ); ?>" class="pingc-input" />
+			</div>
+
+			<div class="pingc-meta-field pingc-meta-field--full">
+				<label><?php esc_html_e( 'Product Gallery', 'pingcommerce-for-whatsapp' ); ?></label>
+				<input type="hidden" id="pingc_gallery" name="pingc_gallery" value="<?php echo esc_attr( implode( ',', $gallery_ids ) ); ?>" />
+				<div id="pingc-gallery-thumbs" class="pingc-gallery-thumbs">
+					<?php foreach ( $gallery_ids as $pingc_aid ) : ?>
+						<?php $pingc_thumb_url = wp_get_attachment_image_url( $pingc_aid, 'thumbnail' ); ?>
+						<?php if ( $pingc_thumb_url ) : ?>
+							<div class="pingc-gallery-item" data-id="<?php echo esc_attr( (string) $pingc_aid ); ?>">
+								<img src="<?php echo esc_url( $pingc_thumb_url ); ?>" alt="" />
+								<button type="button" class="pingc-gallery-remove" aria-label="<?php esc_attr_e( 'Remove image', 'pingcommerce-for-whatsapp' ); ?>">&times;</button>
+							</div>
+						<?php endif; ?>
+					<?php endforeach; ?>
+				</div>
+				<div>
+					<button type="button" id="pingc-gallery-upload" class="button button-secondary">
+						<?php esc_html_e( 'Add Gallery Images', 'pingcommerce-for-whatsapp' ); ?>
+					</button>
+				</div>
+			</div>
+
+			<div class="pingc-meta-field pingc-meta-field--full">
+				<label for="pingc_variations"><?php esc_html_e( 'Variations (JSON)', 'pingcommerce-for-whatsapp' ); ?></label>
+				<textarea id="pingc_variations" name="pingc_variations" rows="3" class="pingc-input code" placeholder='[{"label":"500g","price":650},{"label":"1kg","price":1250}]'><?php echo esc_textarea( $variations ); ?></textarea>
+				<p class="description"><?php esc_html_e( 'JSON array of {"label":"...", "price":123} for Size, Weight, or Colour.', 'pingcommerce-for-whatsapp' ); ?></p>
+			</div>
+		</div>
 		<?php
 	}
 

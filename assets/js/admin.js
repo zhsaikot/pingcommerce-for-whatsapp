@@ -1,6 +1,78 @@
 (function () {
 	'use strict';
 
+	// Product Gallery Media Uploader (wp.media)
+	var galleryBtn = document.getElementById('pingc-gallery-upload');
+	var galleryInput = document.getElementById('pingc_gallery');
+	var galleryThumbs = document.getElementById('pingc-gallery-thumbs');
+	if (galleryBtn && galleryInput && galleryThumbs && typeof wp !== 'undefined' && wp.media) {
+		var syncGalleryIds = function () {
+			var ids = [];
+			galleryThumbs.querySelectorAll('.pingc-gallery-item').forEach(function (el) {
+				var id = el.getAttribute('data-id');
+				if (id) {
+					ids.push(id);
+				}
+			});
+			galleryInput.value = ids.join(',');
+		};
+
+		galleryThumbs.addEventListener('click', function (e) {
+			if (e.target && e.target.classList.contains('pingc-gallery-remove')) {
+				var item = e.target.closest('.pingc-gallery-item');
+				if (item) {
+					item.remove();
+					syncGalleryIds();
+				}
+			}
+		});
+
+		var mediaFrame;
+		galleryBtn.addEventListener('click', function (e) {
+			e.preventDefault();
+			if (mediaFrame) {
+				mediaFrame.open();
+				return;
+			}
+			mediaFrame = wp.media({
+				title: 'Select Product Gallery Images',
+				button: { text: 'Add to Gallery' },
+				multiple: true,
+				library: { type: 'image' },
+			});
+			mediaFrame.on('select', function () {
+				var selection = mediaFrame.state().get('selection');
+				selection.each(function (attachment) {
+					var data = attachment.toJSON();
+					if (!data || !data.id) {
+						return;
+					}
+					if (galleryThumbs.querySelector('[data-id="' + data.id + '"]')) {
+						return;
+					}
+					var wrap = document.createElement('div');
+					wrap.className = 'pingc-gallery-item';
+					wrap.setAttribute('data-id', String(data.id));
+
+					var img = document.createElement('img');
+					img.src = (data.sizes && data.sizes.thumbnail) ? data.sizes.thumbnail.url : data.url;
+					img.alt = '';
+
+					var rm = document.createElement('button');
+					rm.type = 'button';
+					rm.className = 'pingc-gallery-remove';
+					rm.textContent = '×';
+
+					wrap.appendChild(img);
+					wrap.appendChild(rm);
+					galleryThumbs.appendChild(wrap);
+				});
+				syncGalleryIds();
+			});
+			mediaFrame.open();
+		});
+	}
+
 	if (typeof pingcAdmin === 'undefined') {
 		return;
 	}

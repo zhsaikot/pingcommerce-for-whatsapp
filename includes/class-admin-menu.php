@@ -94,8 +94,13 @@ class PingC_Admin_Menu {
 	 * @return void
 	 */
 	public static function enqueue_assets( $hook ) {
-		if ( false === strpos( $hook, 'pingc' ) ) {
+		$is_product_screen = in_array( $hook, array( 'post.php', 'post-new.php' ), true ) && 'pingc_product' === get_post_type();
+		if ( false === strpos( $hook, 'pingc' ) && ! $is_product_screen ) {
 			return;
+		}
+
+		if ( $is_product_screen ) {
+			wp_enqueue_media();
 		}
 
 		wp_enqueue_style(
