@@ -22,6 +22,8 @@ class PingC_Admin_Menu {
 	public static function init() {
 		add_action( 'admin_menu', array( __CLASS__, 'register_menus' ) );
 		add_action( 'admin_head', array( __CLASS__, 'menu_icon_styles' ) );
+		add_action( 'wp_dashboard_setup', array( __CLASS__, 'register_dashboard_widget' ) );
+		add_action( 'admin_notices', array( __CLASS__, 'render_dashboard_notices' ) );
 		add_action( 'admin_enqueue_scripts', array( __CLASS__, 'enqueue_assets' ) );
 		add_action( 'admin_post_pingc_save_settings', array( __CLASS__, 'handle_save_settings' ) );
 		add_action( 'admin_post_pingc_export_csv', array( __CLASS__, 'handle_csv_export' ) );
@@ -33,9 +35,26 @@ class PingC_Admin_Menu {
 	 * @return void
 	 */
 	public static function register_menus() {
+		global $wpdb;
+		$orders_table = $wpdb->prefix . 'pingc_orders';
+		$new_count    = 0;
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
+		if ( $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $orders_table ) ) === $orders_table ) {
+			$new_count = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM %i WHERE status = 'new'", $orders_table ) );
+		}
+
+		$badge_html = '';
+		if ( $new_count > 0 ) {
+			$badge_html = sprintf(
+				' <span class="awaiting-mod count-%1$d"><span class="pending-count">%2$s</span></span>',
+				$new_count,
+				esc_html( number_format_i18n( $new_count ) )
+			);
+		}
+
 		add_menu_page(
 			__( 'PingCommerce', 'pingcommerce-for-whatsapp' ),
-			__( 'PingCommerce', 'pingcommerce-for-whatsapp' ),
+			__( 'PingCommerce', 'pingcommerce-for-whatsapp' ) . $badge_html,
 			'manage_options',
 			'pingc-overview',
 			array( __CLASS__, 'render_overview' ),
@@ -55,7 +74,7 @@ class PingC_Admin_Menu {
 		add_submenu_page(
 			'pingc-overview',
 			__( 'Orders', 'pingcommerce-for-whatsapp' ),
-			__( 'Orders', 'pingcommerce-for-whatsapp' ),
+			__( 'Orders', 'pingcommerce-for-whatsapp' ) . $badge_html,
 			'manage_options',
 			'pingc-orders',
 			array( __CLASS__, 'render_orders' )
@@ -98,14 +117,80 @@ class PingC_Admin_Menu {
 	}
 
 	/**
-	 * Enqueue admin CSS & JS strictly on PingCommerce screens.
+	 * Register PingCommerce Store Snapshot widget on WordPress Dashboard.
+	 *
+	 * @return void
+	 */
+	public static function register_dashboard_widget() {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			return;
+		}
+		wp_add_dashboard_widget(
+			'pingc_dashboard_widget',
+			__( 'PingCommerce — Store Snapshot & Notifications', 'pingcommerce-for-whatsapp' ),
+			array( __CLASS__, 'render_dashboard_widget' )
+		);
+	}
+
+	/**
+	 * Render WordPress Dashboard widget template.
+	 *
+	 * @return void
+	 */
+	public static function render_dashboard_widget() {
+		include PINGC_PLUGIN_DIR . 'templates/admin/wp-dashboard-widget.php';
+	}
+
+	/**
+	 * Show actionable store notifications on the WordPress Dashboard Home screen.
+	 *
+	 * @return void
+	 */
+	public static function render_dashboard_notices() {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			return;
+		}
+		$screen = function_exists( 'get_current_screen' ) ? get_current_screen() : null;
+		if ( ! $screen || 'dashboard' !== $screen->id ) {
+			return;
+		}
+
+		$summary  = PingC_Order_Manager::get_wp_dashboard_summary();
+		$settings = pingc_get_settings();
+
+		if ( $summary['new_count'] > 0 ) {
+			$orders_url = admin_url( 'admin.php?page=pingc-orders&status=new' );
+			echo '<div class="notice notice-info is-dismissible"><p>';
+			echo esc_html(
+				sprintf(
+					/* translators: %d: Number of new orders */
+					_n( 'PingCommerce: You have %d new order awaiting confirmation.', 'PingCommerce: You have %d new orders awaiting confirmation.', $summary['new_count'], 'pingcommerce-for-whatsapp' ),
+					$summary['new_count']
+				)
+			);
+			echo ' <a href="' . esc_url( $orders_url ) . '"><strong>' . esc_html__( 'Review Orders', 'pingcommerce-for-whatsapp' ) . ' &rarr;</strong></a>';
+			echo '</p></div>';
+		}
+
+		if ( empty( $settings['whatsapp_number'] ) ) {
+			$wa_url = admin_url( 'admin.php?page=pingc-settings&tab=whatsapp' );
+			echo '<div class="notice notice-warning is-dismissible"><p>';
+			esc_html_e( 'PingCommerce: Set your WhatsApp number so customers can send orders directly to your WhatsApp.', 'pingcommerce-for-whatsapp' );
+			echo ' <a href="' . esc_url( $wa_url ) . '"><strong>' . esc_html__( 'Configure WhatsApp', 'pingcommerce-for-whatsapp' ) . ' &rarr;</strong></a>';
+			echo '</p></div>';
+		}
+	}
+
+	/**
+	 * Enqueue admin CSS & JS strictly on PingCommerce screens (plus Dashboard widget CSS).
 	 *
 	 * @param string $hook Current admin page hook.
 	 * @return void
 	 */
 	public static function enqueue_assets( $hook ) {
+		$is_dashboard      = ( 'index.php' === $hook );
 		$is_product_screen = in_array( $hook, array( 'post.php', 'post-new.php' ), true ) && 'pingc_product' === get_post_type();
-		if ( false === strpos( $hook, 'pingc' ) && ! $is_product_screen ) {
+		if ( false === strpos( $hook, 'pingc' ) && ! $is_product_screen && ! $is_dashboard ) {
 			return;
 		}
 
@@ -119,7 +204,11 @@ class PingC_Admin_Menu {
 			array(),
 			PINGC_VERSION
 		);
-		wp_add_inline_style( 'pingc-admin', pingc_get_appearance_css( '.pingc-admin' ) );
+		wp_add_inline_style( 'pingc-admin', pingc_get_appearance_css( '.pingc-admin' ) . pingc_get_appearance_css( '.pingc-wp-widget' ) );
+
+		if ( $is_dashboard ) {
+			return;
+		}
 
 		wp_enqueue_script(
 			'pingc-admin',

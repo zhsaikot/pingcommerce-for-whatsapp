@@ -411,6 +411,56 @@ class PingC_Order_Manager {
 	}
 
 	/**
+	 * Get summary metrics and alerts for the WordPress Main Dashboard widget.
+	 *
+	 * @return array
+	 */
+	public static function get_wp_dashboard_summary() {
+		global $wpdb;
+
+		$orders_table    = $wpdb->prefix . 'pingc_orders';
+		$new_count       = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM %i WHERE status = 'new'", $orders_table ) );
+		$preparing_count = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM %i WHERE status IN ('confirmed','preparing')", $orders_table ) );
+		$today_revenue   = (float) $wpdb->get_var( $wpdb->prepare( "SELECT COALESCE(SUM(total),0) FROM %i WHERE status != 'cancelled' AND DATE(created_at) = CURDATE()", $orders_table ) );
+		$total_revenue   = (float) $wpdb->get_var( $wpdb->prepare( "SELECT COALESCE(SUM(total),0) FROM %i WHERE status != 'cancelled'", $orders_table ) );
+
+		$low_stock_posts = get_posts(
+			array(
+				'post_type'      => 'pingc_product',
+				'post_status'    => 'publish',
+				'posts_per_page' => 10,
+				'meta_query'     => array(
+					array(
+						'key'     => '_pingc_stock',
+						'value'   => 3,
+						'compare' => '<=',
+						'type'    => 'NUMERIC',
+					),
+				),
+			)
+		);
+
+		$low_stock_items = array();
+		foreach ( $low_stock_posts as $lsp ) {
+			$low_stock_items[] = array(
+				'id'    => $lsp->ID,
+				'title' => $lsp->post_title,
+				'stock' => (int) get_post_meta( $lsp->ID, '_pingc_stock', true ),
+				'url'   => get_edit_post_link( $lsp->ID ),
+			);
+		}
+
+		return array(
+			'new_count'       => $new_count,
+			'preparing_count' => $preparing_count,
+			'today_revenue'   => $today_revenue,
+			'total_revenue'   => $total_revenue,
+			'low_stock'       => $low_stock_items,
+			'recent_orders'   => self::get_orders( array( 'limit' => 4 ) ),
+		);
+	}
+
+	/**
 	 * Build plain-text WhatsApp order message.
 	 *
 	 * @param array $order Order array with items.
