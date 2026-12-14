@@ -347,10 +347,14 @@ class PingC_Admin_Menu {
 			}
 		}
 
+		if ( isset( $_POST['color_mode'] ) && 'elementor' === $_POST['color_mode'] && ! pingc_is_elementor_active() ) {
+			$current['color_mode'] = 'custom';
+		}
+
 		if ( isset( $_POST['dashboard_logo_url'] ) ) {
 			$current['dashboard_logo_url'] = esc_url_raw( wp_unslash( $_POST['dashboard_logo_url'] ) );
 		}
-		foreach ( array( 'primary_color', 'ink_color', 'surface_color', 'canvas_color' ) as $ckey ) {
+		foreach ( array( 'primary_color', 'button_hover_color', 'button_text_color', 'pill_active_color', 'ink_color', 'surface_color', 'canvas_color' ) as $ckey ) {
 			if ( isset( $_POST[ $ckey ] ) ) {
 				$hex = sanitize_hex_color( wp_unslash( $_POST[ $ckey ] ) );
 				if ( $hex ) {

@@ -86,13 +86,47 @@ function pingc_format_price( $amount ) {
 }
 
 /**
- * Resolve colors from the active WordPress theme (theme.json or Elementor kit).
+ * Check if Elementor is installed and active.
+ *
+ * @return bool
+ */
+function pingc_is_elementor_active() {
+	return did_action( 'elementor/loaded' ) || class_exists( '\Elementor\Plugin' );
+}
+
+/**
+ * Darken or lighten a hex color by a factor (-1.0 to 1.0).
+ *
+ * @param string $hex    Hex color.
+ * @param float  $factor Negative to darken, positive to lighten.
+ * @return string
+ */
+function pingc_adjust_hex( $hex, $factor ) {
+	$r = hexdec( substr( $hex, 1, 2 ) );
+	$g = hexdec( substr( $hex, 3, 2 ) );
+	$b = hexdec( substr( $hex, 5, 2 ) );
+
+	if ( $factor < 0 ) {
+		$scale = 1 + $factor;
+		$r     = max( 0, (int) round( $r * $scale ) );
+		$g     = max( 0, (int) round( $g * $scale ) );
+		$b     = max( 0, (int) round( $b * $scale ) );
+	} else {
+		$r = min( 255, (int) round( $r + ( 255 - $r ) * $factor ) );
+		$g = min( 255, (int) round( $g + ( 255 - $g ) * $factor ) );
+		$b = min( 255, (int) round( $b + ( 255 - $b ) * $factor ) );
+	}
+	return sprintf( '#%02x%02x%02x', $r, $g, $b );
+}
+
+/**
+ * Resolve colors from the active WordPress theme (theme.json, theme_mods, or Hello Elementor).
  *
  * @return array
  */
 function pingc_resolve_theme_colors() {
 	$resolved = array(
-		'primary' => '#16a36a',
+		'primary' => '',
 		'ink'     => '#172033',
 		'surface' => '#ffffff',
 		'canvas'  => '#f5f7fb',
@@ -101,9 +135,6 @@ function pingc_resolve_theme_colors() {
 	// 1. WordPress 6.2+ theme.json global palette.
 	if ( function_exists( 'wp_get_global_settings' ) ) {
 		$palette = wp_get_global_settings( array( 'color', 'palette', 'theme' ) );
-		if ( ! is_array( $palette ) || empty( $palette ) ) {
-			$palette = wp_get_global_settings( array( 'color', 'palette', 'default' ) );
-		}
 		if ( is_array( $palette ) ) {
 			foreach ( $palette as $entry ) {
 				if ( empty( $entry['slug'] ) || empty( $entry['color'] ) ) {
@@ -114,7 +145,7 @@ function pingc_resolve_theme_colors() {
 					continue;
 				}
 				$slug = strtolower( (string) $entry['slug'] );
-				if ( in_array( $slug, array( 'primary', 'accent', 'vivid-green-cyan' ), true ) ) {
+				if ( in_array( $slug, array( 'primary', 'accent', 'vivid-green-cyan' ), true ) && '' === $resolved['primary'] ) {
 					$resolved['primary'] = $hex;
 				} elseif ( in_array( $slug, array( 'contrast', 'foreground', 'heading' ), true ) ) {
 					$resolved['ink'] = $hex;
@@ -127,7 +158,52 @@ function pingc_resolve_theme_colors() {
 		}
 	}
 
-	// 2. Elementor active kit global colors (when Elementor is active).
+	// 2. Classic theme Customizer theme_mods.
+	if ( '' === $resolved['primary'] ) {
+		foreach ( array( 'accent_color', 'primary_color', 'link_color', 'theme_color' ) as $mod_key ) {
+			$mod_val = get_theme_mod( $mod_key, '' );
+			$hex     = $mod_val ? sanitize_hex_color( $mod_val ) : '';
+			if ( $hex ) {
+				$resolved['primary'] = $hex;
+				break;
+			}
+		}
+	}
+
+	// 3. Hello Elementor classic theme default accent (#cc3366).
+	if ( '' === $resolved['primary'] ) {
+		$stylesheet = get_stylesheet();
+		$template   = get_template();
+		if ( 'hello-elementor' === $stylesheet || 'hello-elementor' === $template ) {
+			$resolved['primary'] = '#cc3366';
+		} else {
+			$resolved['primary'] = '#16a36a';
+		}
+	}
+
+	$resolved['hover']    = pingc_adjust_hex( $resolved['primary'], -0.22 );
+	$resolved['btn_text'] = '#ffffff';
+	$resolved['pill']     = $resolved['primary'];
+
+	return $resolved;
+}
+
+/**
+ * Resolve colors from Elementor Global Colors (active Kit).
+ *
+ * @return array
+ */
+function pingc_resolve_elementor_colors() {
+	$resolved = array(
+		'primary'  => '#16a36a',
+		'hover'    => '#087d50',
+		'btn_text' => '#ffffff',
+		'pill'     => '#16a36a',
+		'ink'      => '#172033',
+		'surface'  => '#ffffff',
+		'canvas'   => '#f5f7fb',
+	);
+
 	$kit_id = (int) get_option( 'elementor_active_kit', 0 );
 	if ( $kit_id > 0 ) {
 		$kit_settings = get_post_meta( $kit_id, '_elementor_page_settings', true );
@@ -142,6 +218,9 @@ function pingc_resolve_theme_colors() {
 				}
 				if ( 'primary' === $sc['_id'] ) {
 					$resolved['primary'] = $hex;
+					$resolved['pill']    = $hex;
+				} elseif ( 'accent' === $sc['_id'] ) {
+					$resolved['hover'] = $hex;
 				} elseif ( 'text' === $sc['_id'] ) {
 					$resolved['ink'] = $hex;
 				}
@@ -149,7 +228,39 @@ function pingc_resolve_theme_colors() {
 		}
 	}
 
+	if ( $resolved['hover'] === '#087d50' && $resolved['primary'] !== '#16a36a' ) {
+		$resolved['hover'] = pingc_adjust_hex( $resolved['primary'], -0.22 );
+	}
+
 	return $resolved;
+}
+
+/**
+ * Get the active resolved palette based on color_mode.
+ *
+ * @return array
+ */
+function pingc_get_active_palette() {
+	$settings = pingc_get_settings();
+	$mode     = isset( $settings['color_mode'] ) ? $settings['color_mode'] : 'custom';
+
+	if ( 'theme' === $mode ) {
+		return pingc_resolve_theme_colors();
+	}
+	if ( 'elementor' === $mode && pingc_is_elementor_active() ) {
+		return pingc_resolve_elementor_colors();
+	}
+
+	$primary = sanitize_hex_color( $settings['primary_color'] ) ?: '#16a36a';
+	return array(
+		'primary'  => $primary,
+		'hover'    => sanitize_hex_color( $settings['button_hover_color'] ) ?: pingc_adjust_hex( $primary, -0.22 ),
+		'btn_text' => sanitize_hex_color( $settings['button_text_color'] ) ?: '#ffffff',
+		'pill'     => sanitize_hex_color( $settings['pill_active_color'] ) ?: $primary,
+		'ink'      => sanitize_hex_color( $settings['ink_color'] ) ?: '#172033',
+		'surface'  => sanitize_hex_color( $settings['surface_color'] ) ?: '#ffffff',
+		'canvas'   => sanitize_hex_color( $settings['canvas_color'] ) ?: '#f5f7fb',
+	);
 }
 
 /**
@@ -160,20 +271,8 @@ function pingc_resolve_theme_colors() {
  */
 function pingc_get_appearance_css( $scope = '.pingc-store' ) {
 	$settings = pingc_get_settings();
-	$use_theme = ( isset( $settings['color_mode'] ) && 'theme' === $settings['color_mode'] );
-	$theme_pal = $use_theme ? pingc_resolve_theme_colors() : array();
-
-	$hex     = $use_theme ? $theme_pal['primary'] : ( sanitize_hex_color( $settings['primary_color'] ) ?: '#16a36a' );
-	$ink     = $use_theme ? $theme_pal['ink'] : ( sanitize_hex_color( $settings['ink_color'] ) ?: '#172033' );
-	$surface = $use_theme ? $theme_pal['surface'] : ( sanitize_hex_color( $settings['surface_color'] ) ?: '#ffffff' );
-	$canvas  = $use_theme ? $theme_pal['canvas'] : ( sanitize_hex_color( $settings['canvas_color'] ) ?: '#f5f7fb' );
-
-	$r = hexdec( substr( $hex, 1, 2 ) );
-	$g = hexdec( substr( $hex, 3, 2 ) );
-	$b = hexdec( substr( $hex, 5, 2 ) );
-
-	$hover_hex = sprintf( '#%02x%02x%02x', max( 0, (int) round( $r * 0.78 ) ), max( 0, (int) round( $g * 0.78 ) ), max( 0, (int) round( $b * 0.78 ) ) );
-	$soft_hex  = sprintf( '#%02x%02x%02x', min( 255, (int) round( $r + ( 255 - $r ) * 0.88 ) ), min( 255, (int) round( $g + ( 255 - $g ) * 0.88 ) ), min( 255, (int) round( $b + ( 255 - $b ) * 0.88 ) ) );
+	$pal      = pingc_get_active_palette();
+	$soft_hex = pingc_adjust_hex( $pal['primary'], 0.88 );
 
 	$radius = absint( $settings['card_radius'] );
 	if ( ! in_array( $radius, array( 8, 14, 20 ), true ) ) {
@@ -187,14 +286,16 @@ function pingc_get_appearance_css( $scope = '.pingc-store' ) {
 		: 'repeat(auto-fill, minmax(235px, 1fr))';
 
 	return sprintf(
-		'%1$s{--pc-green:%2$s;--pc-green-hover:%3$s;--pc-green-soft:%4$s;--pc-ink:%5$s;--pc-surface:%6$s;--pc-bg:%7$s;--pc-card-radius:%8$dpx;--pc-card-ratio:%9$s;--pc-grid-cols:%10$s;}',
+		'%1$s{--pc-green:%2$s;--pc-green-hover:%3$s;--pc-green-soft:%4$s;--pc-btn-text:%5$s;--pc-pill-active:%6$s;--pc-ink:%7$s;--pc-surface:%8$s;--pc-bg:%9$s;--pc-card-radius:%10$dpx;--pc-card-ratio:%11$s;--pc-grid-cols:%12$s;}',
 		$scope,
-		$hex,
-		$hover_hex,
+		$pal['primary'],
+		$pal['hover'],
 		$soft_hex,
-		$ink,
-		$surface,
-		$canvas,
+		$pal['btn_text'],
+		$pal['pill'],
+		$pal['ink'],
+		$pal['surface'],
+		$pal['canvas'],
 		$radius,
 		$ratio,
 		$grid_cols

@@ -261,9 +261,9 @@
 	color: var(--pc-ink);
 }
 .pingc-store button.pingc-size-pill[type="button"].is-active {
-	border-color: var(--pc-ink);
-	background: var(--pc-ink);
-	color: #ffffff;
+	border-color: var(--pc-pill-active, var(--pc-green));
+	background: var(--pc-pill-active, var(--pc-green));
+	color: var(--pc-btn-text, #ffffff);
 }
 .pingc-store button.pingc-color-swatch[type="button"] {
 	display: inline-flex;
@@ -284,7 +284,7 @@
 	background: #ffffff;
 }
 .pingc-store button.pingc-color-swatch[type="button"].is-active {
-	border: 2px solid var(--pc-ink);
+	border: 2px solid var(--pc-pill-active, var(--pc-green));
 	background: #ffffff;
 }
 .pingc-color-circle {
@@ -416,14 +416,14 @@
 .pingc-store button.pingc-btn--primary[type="submit"] {
 	background: var(--pc-green);
 	border-color: var(--pc-green);
-	color: #ffffff;
+	color: var(--pc-btn-text, #ffffff);
 }
 .pingc-store .pingc-btn--primary:hover,
 .pingc-store button.pingc-btn--primary[type="button"]:hover,
 .pingc-store button.pingc-btn--primary[type="submit"]:hover {
 	background: var(--pc-green-hover);
 	border-color: var(--pc-green-hover);
-	color: #ffffff;
+	color: var(--pc-btn-text, #ffffff);
 }
 .pingc-store .pingc-btn--outline,
 .pingc-store button.pingc-btn--outline[type="button"] {

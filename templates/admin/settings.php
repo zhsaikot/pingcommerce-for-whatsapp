@@ -168,23 +168,66 @@ $pingc_saved = isset( $_GET['updated'] ) && '1' === $_GET['updated'];
 							<button type="button" id="pingc-logo-reset" class="pingc-btn pingc-btn--outline"><?php esc_html_e( 'Reset', 'pingcommerce-for-whatsapp' ); ?></button>
 						</div>
 					</div>
+					<?php
+					$pingc_elementor_on = pingc_is_elementor_active();
+					$pingc_active_pal   = pingc_get_active_palette();
+					?>
 					<div class="pingc-field">
 						<label for="color_mode"><?php esc_html_e( 'Global Color Source', 'pingcommerce-for-whatsapp' ); ?></label>
 						<select id="color_mode" name="color_mode" class="pingc-input">
 							<option value="custom" <?php selected( $settings['color_mode'], 'custom' ); ?>><?php esc_html_e( 'Plugin Custom Colors (Use pickers below)', 'pingcommerce-for-whatsapp' ); ?></option>
-							<option value="theme" <?php selected( $settings['color_mode'], 'theme' ); ?>><?php esc_html_e( 'Auto-Inherit from Active WordPress / Elementor Theme', 'pingcommerce-for-whatsapp' ); ?></option>
+							<option value="theme" <?php selected( $settings['color_mode'], 'theme' ); ?>><?php esc_html_e( 'Active WordPress Theme Global Colors', 'pingcommerce-for-whatsapp' ); ?></option>
+							<option value="elementor" <?php selected( $settings['color_mode'], 'elementor' ); ?> <?php disabled( ! $pingc_elementor_on ); ?>>
+								<?php
+								echo esc_html(
+									$pingc_elementor_on
+										? __( 'Elementor Global Colors', 'pingcommerce-for-whatsapp' )
+										: __( 'Elementor Global Colors (Elementor not active)', 'pingcommerce-for-whatsapp' )
+								);
+								?>
+							</option>
 						</select>
+						<p class="pingc-muted">
+							<?php esc_html_e( 'Active resolved palette:', 'pingcommerce-for-whatsapp' ); ?>
+							<span style="display:inline-flex;gap:6px;vertical-align:middle;margin-left:6px;">
+								<span title="Primary" style="display:inline-block;width:14px;height:14px;border-radius:4px;border:1px solid #d1d5db;background:<?php echo esc_attr( $pingc_active_pal['primary'] ); ?>;"></span>
+								<span title="Hover" style="display:inline-block;width:14px;height:14px;border-radius:4px;border:1px solid #d1d5db;background:<?php echo esc_attr( $pingc_active_pal['hover'] ); ?>;"></span>
+								<span title="Pill" style="display:inline-block;width:14px;height:14px;border-radius:4px;border:1px solid #d1d5db;background:<?php echo esc_attr( $pingc_active_pal['pill'] ); ?>;"></span>
+								<span title="Text" style="display:inline-block;width:14px;height:14px;border-radius:4px;border:1px solid #d1d5db;background:<?php echo esc_attr( $pingc_active_pal['ink'] ); ?>;"></span>
+							</span>
+						</p>
 					</div>
 					<div class="pingc-form-row">
 						<div class="pingc-field">
-							<label for="primary_color"><?php esc_html_e( 'Primary Accent Color', 'pingcommerce-for-whatsapp' ); ?></label>
+							<label for="primary_color"><?php esc_html_e( 'Primary Button Color', 'pingcommerce-for-whatsapp' ); ?></label>
 							<div style="display:flex;gap:10px;align-items:center;">
 								<input type="color" id="primary_color" name="primary_color" value="<?php echo esc_attr( $settings['primary_color'] ); ?>" style="width:48px;height:38px;padding:2px;border:1px solid var(--pc-border);border-radius:8px;cursor:pointer;" />
 								<span class="pingc-muted"><?php echo esc_html( $settings['primary_color'] ); ?></span>
 							</div>
 						</div>
 						<div class="pingc-field">
-							<label for="ink_color"><?php esc_html_e( 'Text & Active Pill Color', 'pingcommerce-for-whatsapp' ); ?></label>
+							<label for="button_hover_color"><?php esc_html_e( 'Button Hover Color', 'pingcommerce-for-whatsapp' ); ?></label>
+							<div style="display:flex;gap:10px;align-items:center;">
+								<input type="color" id="button_hover_color" name="button_hover_color" value="<?php echo esc_attr( $settings['button_hover_color'] ); ?>" style="width:48px;height:38px;padding:2px;border:1px solid var(--pc-border);border-radius:8px;cursor:pointer;" />
+								<span class="pingc-muted"><?php echo esc_html( $settings['button_hover_color'] ); ?></span>
+							</div>
+						</div>
+						<div class="pingc-field">
+							<label for="button_text_color"><?php esc_html_e( 'Button Text Color', 'pingcommerce-for-whatsapp' ); ?></label>
+							<div style="display:flex;gap:10px;align-items:center;">
+								<input type="color" id="button_text_color" name="button_text_color" value="<?php echo esc_attr( $settings['button_text_color'] ); ?>" style="width:48px;height:38px;padding:2px;border:1px solid var(--pc-border);border-radius:8px;cursor:pointer;" />
+								<span class="pingc-muted"><?php echo esc_html( $settings['button_text_color'] ); ?></span>
+							</div>
+						</div>
+						<div class="pingc-field">
+							<label for="pill_active_color"><?php esc_html_e( 'Active Size / Variation Pill Color', 'pingcommerce-for-whatsapp' ); ?></label>
+							<div style="display:flex;gap:10px;align-items:center;">
+								<input type="color" id="pill_active_color" name="pill_active_color" value="<?php echo esc_attr( $settings['pill_active_color'] ); ?>" style="width:48px;height:38px;padding:2px;border:1px solid var(--pc-border);border-radius:8px;cursor:pointer;" />
+								<span class="pingc-muted"><?php echo esc_html( $settings['pill_active_color'] ); ?></span>
+							</div>
+						</div>
+						<div class="pingc-field">
+							<label for="ink_color"><?php esc_html_e( 'Body & Heading Text Color', 'pingcommerce-for-whatsapp' ); ?></label>
 							<div style="display:flex;gap:10px;align-items:center;">
 								<input type="color" id="ink_color" name="ink_color" value="<?php echo esc_attr( $settings['ink_color'] ); ?>" style="width:48px;height:38px;padding:2px;border:1px solid var(--pc-border);border-radius:8px;cursor:pointer;" />
 								<span class="pingc-muted"><?php echo esc_html( $settings['ink_color'] ); ?></span>
@@ -195,13 +238,6 @@ $pingc_saved = isset( $_GET['updated'] ) && '1' === $_GET['updated'];
 							<div style="display:flex;gap:10px;align-items:center;">
 								<input type="color" id="surface_color" name="surface_color" value="<?php echo esc_attr( $settings['surface_color'] ); ?>" style="width:48px;height:38px;padding:2px;border:1px solid var(--pc-border);border-radius:8px;cursor:pointer;" />
 								<span class="pingc-muted"><?php echo esc_html( $settings['surface_color'] ); ?></span>
-							</div>
-						</div>
-						<div class="pingc-field">
-							<label for="canvas_color"><?php esc_html_e( 'Subtle Background Color', 'pingcommerce-for-whatsapp' ); ?></label>
-							<div style="display:flex;gap:10px;align-items:center;">
-								<input type="color" id="canvas_color" name="canvas_color" value="<?php echo esc_attr( $settings['canvas_color'] ); ?>" style="width:48px;height:38px;padding:2px;border:1px solid var(--pc-border);border-radius:8px;cursor:pointer;" />
-								<span class="pingc-muted"><?php echo esc_html( $settings['canvas_color'] ); ?></span>
 							</div>
 						</div>
 					</div>
