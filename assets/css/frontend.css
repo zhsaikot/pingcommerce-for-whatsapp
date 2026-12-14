@@ -37,7 +37,7 @@
 	margin-bottom: 20px;
 }
 .pingc-store-bar__cats, .pingc-store-bar__controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.pingc-cat-pill {
+.pingc-store button.pingc-cat-pill[type="button"] {
 	border: 0;
 	background: var(--pc-bg);
 	color: var(--pc-ink);
@@ -47,7 +47,8 @@
 	font-weight: 600;
 	cursor: pointer;
 }
-.pingc-cat-pill.is-active { background: var(--pc-green); color: #ffffff; }
+.pingc-store button.pingc-cat-pill[type="button"]:hover { background: var(--pc-green-soft); color: var(--pc-green-hover); }
+.pingc-store button.pingc-cat-pill[type="button"].is-active { background: var(--pc-green); color: #ffffff; }
 
 .pingc-grid {
 	display: grid;
@@ -169,7 +170,7 @@
 	overflow-x: auto;
 	padding-bottom: 4px;
 }
-.pingc-single-thumb {
+.pingc-store button.pingc-single-thumb[type="button"] {
 	flex: 0 0 74px;
 	width: 74px;
 	height: 74px;
@@ -180,7 +181,7 @@
 	cursor: pointer;
 	background: #ffffff;
 }
-.pingc-single-thumb.is-active {
+.pingc-store button.pingc-single-thumb[type="button"].is-active {
 	border-color: var(--pc-green);
 }
 .pingc-single-thumb img {
@@ -308,15 +309,22 @@
 	overflow: hidden;
 	background: #ffffff;
 }
-.pingc-single-qty button {
-	width: 34px;
-	height: 36px;
+.pingc-store .pingc-single-qty button[type="button"] {
+	width: 36px;
+	height: 38px;
+	padding: 0;
 	border: 0;
+	border-radius: 0;
 	background: var(--pc-bg);
 	color: var(--pc-ink);
 	font-size: 16px;
 	font-weight: 700;
+	line-height: 1;
 	cursor: pointer;
+}
+.pingc-store .pingc-single-qty button[type="button"]:hover {
+	background: var(--pc-green-soft);
+	color: var(--pc-green-hover);
 }
 .pingc-single-qty input {
 	width: 44px;
@@ -387,7 +395,9 @@
 .pingc-store-bar__controls .pingc-input { width: auto; }
 .pingc-input:focus { outline: none; border-color: var(--pc-green); }
 
-.pingc-btn {
+.pingc-store .pingc-btn,
+.pingc-store button.pingc-btn[type="button"],
+.pingc-store button.pingc-btn[type="submit"] {
 	display: inline-flex;
 	align-items: center;
 	justify-content: center;
@@ -396,16 +406,54 @@
 	font-size: 14px;
 	font-weight: 600;
 	cursor: pointer;
-	border: 1px solid transparent;
+	border: 1.5px solid transparent;
 	text-decoration: none;
 	line-height: 1.3;
 	margin-top: auto;
 }
-.pingc-btn--primary { background: var(--pc-green); color: #ffffff; }
-.pingc-btn--primary:hover { background: var(--pc-green-hover); color: #ffffff; }
-.pingc-btn--outline { background: #ffffff; color: var(--pc-ink); border-color: var(--pc-border); }
-.pingc-btn--disabled { background: var(--pc-bg); color: var(--pc-muted); cursor: not-allowed; }
-.pingc-btn--full { width: 100%; }
+.pingc-store .pingc-btn--primary,
+.pingc-store button.pingc-btn--primary[type="button"],
+.pingc-store button.pingc-btn--primary[type="submit"] {
+	background: var(--pc-green);
+	border-color: var(--pc-green);
+	color: #ffffff;
+}
+.pingc-store .pingc-btn--primary:hover,
+.pingc-store button.pingc-btn--primary[type="button"]:hover,
+.pingc-store button.pingc-btn--primary[type="submit"]:hover {
+	background: var(--pc-green-hover);
+	border-color: var(--pc-green-hover);
+	color: #ffffff;
+}
+.pingc-store .pingc-btn--outline,
+.pingc-store button.pingc-btn--outline[type="button"] {
+	background: var(--pc-surface);
+	color: var(--pc-ink);
+	border-color: var(--pc-border);
+}
+.pingc-store .pingc-btn--outline:hover,
+.pingc-store button.pingc-btn--outline[type="button"]:hover {
+	background: var(--pc-bg);
+	border-color: var(--pc-ink);
+	color: var(--pc-ink);
+}
+.pingc-store button.pingc-single-add[type="button"] {
+	border-color: var(--pc-green);
+	color: var(--pc-green);
+}
+.pingc-store button.pingc-single-add[type="button"]:hover {
+	background: var(--pc-green-soft);
+	border-color: var(--pc-green-hover);
+	color: var(--pc-green-hover);
+}
+.pingc-store .pingc-btn--disabled,
+.pingc-store button.pingc-btn--disabled[type="button"] {
+	background: var(--pc-bg);
+	border-color: var(--pc-border);
+	color: var(--pc-muted);
+	cursor: not-allowed;
+}
+.pingc-store .pingc-btn--full { width: 100%; }
 
 .pingc-drawer[hidden], .pingc-modal[hidden] { display: none; }
 .pingc-drawer { position: fixed; inset: 0; z-index: 99990; display: flex; justify-content: flex-end; }

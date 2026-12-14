@@ -335,6 +335,7 @@ class PingC_Admin_Menu {
 			'shop_open_time',
 			'shop_close_time',
 			'dashboard_brand_name',
+			'color_mode',
 			'grid_columns',
 			'card_radius',
 			'card_image_ratio',
@@ -349,10 +350,12 @@ class PingC_Admin_Menu {
 		if ( isset( $_POST['dashboard_logo_url'] ) ) {
 			$current['dashboard_logo_url'] = esc_url_raw( wp_unslash( $_POST['dashboard_logo_url'] ) );
 		}
-		if ( isset( $_POST['primary_color'] ) ) {
-			$hex = sanitize_hex_color( wp_unslash( $_POST['primary_color'] ) );
-			if ( $hex ) {
-				$current['primary_color'] = $hex;
+		foreach ( array( 'primary_color', 'ink_color', 'surface_color', 'canvas_color' ) as $ckey ) {
+			if ( isset( $_POST[ $ckey ] ) ) {
+				$hex = sanitize_hex_color( wp_unslash( $_POST[ $ckey ] ) );
+				if ( $hex ) {
+					$current[ $ckey ] = $hex;
+				}
 			}
 		}
 

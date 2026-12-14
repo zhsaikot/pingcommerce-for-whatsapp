@@ -86,6 +86,73 @@ function pingc_format_price( $amount ) {
 }
 
 /**
+ * Resolve colors from the active WordPress theme (theme.json or Elementor kit).
+ *
+ * @return array
+ */
+function pingc_resolve_theme_colors() {
+	$resolved = array(
+		'primary' => '#16a36a',
+		'ink'     => '#172033',
+		'surface' => '#ffffff',
+		'canvas'  => '#f5f7fb',
+	);
+
+	// 1. WordPress 6.2+ theme.json global palette.
+	if ( function_exists( 'wp_get_global_settings' ) ) {
+		$palette = wp_get_global_settings( array( 'color', 'palette', 'theme' ) );
+		if ( ! is_array( $palette ) || empty( $palette ) ) {
+			$palette = wp_get_global_settings( array( 'color', 'palette', 'default' ) );
+		}
+		if ( is_array( $palette ) ) {
+			foreach ( $palette as $entry ) {
+				if ( empty( $entry['slug'] ) || empty( $entry['color'] ) ) {
+					continue;
+				}
+				$hex = sanitize_hex_color( $entry['color'] );
+				if ( ! $hex ) {
+					continue;
+				}
+				$slug = strtolower( (string) $entry['slug'] );
+				if ( in_array( $slug, array( 'primary', 'accent', 'vivid-green-cyan' ), true ) ) {
+					$resolved['primary'] = $hex;
+				} elseif ( in_array( $slug, array( 'contrast', 'foreground', 'heading' ), true ) ) {
+					$resolved['ink'] = $hex;
+				} elseif ( in_array( $slug, array( 'base', 'background' ), true ) ) {
+					$resolved['surface'] = $hex;
+				} elseif ( in_array( $slug, array( 'secondary', 'tertiary', 'subtle' ), true ) ) {
+					$resolved['canvas'] = $hex;
+				}
+			}
+		}
+	}
+
+	// 2. Elementor active kit global colors (when Elementor is active).
+	$kit_id = (int) get_option( 'elementor_active_kit', 0 );
+	if ( $kit_id > 0 ) {
+		$kit_settings = get_post_meta( $kit_id, '_elementor_page_settings', true );
+		if ( is_array( $kit_settings ) && ! empty( $kit_settings['system_colors'] ) && is_array( $kit_settings['system_colors'] ) ) {
+			foreach ( $kit_settings['system_colors'] as $sc ) {
+				if ( empty( $sc['_id'] ) || empty( $sc['color'] ) ) {
+					continue;
+				}
+				$hex = sanitize_hex_color( $sc['color'] );
+				if ( ! $hex ) {
+					continue;
+				}
+				if ( 'primary' === $sc['_id'] ) {
+					$resolved['primary'] = $hex;
+				} elseif ( 'text' === $sc['_id'] ) {
+					$resolved['ink'] = $hex;
+				}
+			}
+		}
+	}
+
+	return $resolved;
+}
+
+/**
  * Build scoped CSS custom properties from Appearance settings.
  *
  * @param string $scope CSS selector scope ('.pingc-admin' or '.pingc-store').
@@ -93,10 +160,13 @@ function pingc_format_price( $amount ) {
  */
 function pingc_get_appearance_css( $scope = '.pingc-store' ) {
 	$settings = pingc_get_settings();
-	$hex      = sanitize_hex_color( $settings['primary_color'] );
-	if ( ! $hex ) {
-		$hex = '#16a36a';
-	}
+	$use_theme = ( isset( $settings['color_mode'] ) && 'theme' === $settings['color_mode'] );
+	$theme_pal = $use_theme ? pingc_resolve_theme_colors() : array();
+
+	$hex     = $use_theme ? $theme_pal['primary'] : ( sanitize_hex_color( $settings['primary_color'] ) ?: '#16a36a' );
+	$ink     = $use_theme ? $theme_pal['ink'] : ( sanitize_hex_color( $settings['ink_color'] ) ?: '#172033' );
+	$surface = $use_theme ? $theme_pal['surface'] : ( sanitize_hex_color( $settings['surface_color'] ) ?: '#ffffff' );
+	$canvas  = $use_theme ? $theme_pal['canvas'] : ( sanitize_hex_color( $settings['canvas_color'] ) ?: '#f5f7fb' );
 
 	$r = hexdec( substr( $hex, 1, 2 ) );
 	$g = hexdec( substr( $hex, 3, 2 ) );
@@ -117,11 +187,14 @@ function pingc_get_appearance_css( $scope = '.pingc-store' ) {
 		: 'repeat(auto-fill, minmax(235px, 1fr))';
 
 	return sprintf(
-		'%1$s{--pc-green:%2$s;--pc-green-hover:%3$s;--pc-green-soft:%4$s;--pc-card-radius:%5$dpx;--pc-card-ratio:%6$s;--pc-grid-cols:%7$s;}',
+		'%1$s{--pc-green:%2$s;--pc-green-hover:%3$s;--pc-green-soft:%4$s;--pc-ink:%5$s;--pc-surface:%6$s;--pc-bg:%7$s;--pc-card-radius:%8$dpx;--pc-card-ratio:%9$s;--pc-grid-cols:%10$s;}',
 		$scope,
 		$hex,
 		$hover_hex,
 		$soft_hex,
+		$ink,
+		$surface,
+		$canvas,
 		$radius,
 		$ratio,
 		$grid_cols
