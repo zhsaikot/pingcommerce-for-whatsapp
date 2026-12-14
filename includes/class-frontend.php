@@ -201,14 +201,21 @@ class PingC_Frontend {
 		}
 
 		self::enqueue_storefront_assets();
-		$product_id = get_the_ID();
-		$settings   = pingc_get_settings();
+		$product_id       = get_the_ID();
+		$settings         = pingc_get_settings();
+		$product_desc     = $content;
+		$related_products = get_posts(
+			array(
+				'post_type'      => 'pingc_product',
+				'post_status'    => 'publish',
+				'posts_per_page' => 4,
+				'post__not_in'   => array( $product_id ),
+			)
+		);
 
 		ob_start();
 		include PINGC_PLUGIN_DIR . 'templates/frontend/single-product.php';
-		$ui = ob_get_clean();
-
-		return $ui . '<div class="pingc-store pingc-product-desc">' . $content . '</div>';
+		return ob_get_clean();
 	}
 
 	/**

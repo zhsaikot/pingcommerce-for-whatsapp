@@ -1,6 +1,6 @@
 <?php
 /**
- * Single Product Purchase Box & Gallery (Injected via the_content).
+ * Single Product Page Layout (Oraimo-inspired structure, injected via the_content).
  *
  * @package PingCommerce
  */
@@ -11,7 +11,9 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 $pingc_price      = (float) get_post_meta( $product_id, '_pingc_price', true );
 $pingc_sale       = get_post_meta( $product_id, '_pingc_sale_price', true );
-$pingc_active_prc = ( '' !== $pingc_sale && (float) $pingc_sale > 0 ) ? (float) $pingc_sale : $pingc_price;
+$pingc_has_sale   = ( '' !== $pingc_sale && (float) $pingc_sale > 0 && $pingc_price > (float) $pingc_sale );
+$pingc_active_prc = $pingc_has_sale ? (float) $pingc_sale : $pingc_price;
+$pingc_save_pct   = $pingc_has_sale ? (int) round( ( ( $pingc_price - $pingc_active_prc ) / $pingc_price ) * 100 ) : 0;
 $pingc_stock      = (int) get_post_meta( $product_id, '_pingc_stock', true );
 $pingc_sku        = get_post_meta( $product_id, '_pingc_sku', true );
 $pingc_raw_vars   = get_post_meta( $product_id, '_pingc_variations', true );
@@ -19,10 +21,10 @@ $pingc_vars       = $pingc_raw_vars ? json_decode( $pingc_raw_vars, true ) : arr
 $pingc_terms      = wp_get_post_terms( $product_id, 'pingc_category', array( 'fields' => 'names' ) );
 $pingc_cat_name   = ( ! is_wp_error( $pingc_terms ) && ! empty( $pingc_terms ) ) ? $pingc_terms[0] : '';
 
-$pingc_thumb_url  = get_the_post_thumbnail_url( $product_id, 'large' );
-$pingc_gal_raw    = get_post_meta( $product_id, '_pingc_gallery', true );
-$pingc_gal_ids    = array_filter( array_map( 'absint', explode( ',', (string) $pingc_gal_raw ) ) );
-$pingc_gal_urls   = array();
+$pingc_thumb_url = get_the_post_thumbnail_url( $product_id, 'large' );
+$pingc_gal_raw   = get_post_meta( $product_id, '_pingc_gallery', true );
+$pingc_gal_ids   = array_filter( array_map( 'absint', explode( ',', (string) $pingc_gal_raw ) ) );
+$pingc_gal_urls  = array();
 if ( $pingc_thumb_url ) {
 	$pingc_gal_urls[] = $pingc_thumb_url;
 }
@@ -32,84 +34,189 @@ foreach ( $pingc_gal_ids as $pingc_gid ) {
 		$pingc_gal_urls[] = $pingc_gurl;
 	}
 }
-$pingc_main_img = ! empty( $pingc_gal_urls ) ? $pingc_gal_urls[0] : '';
+$pingc_main_img  = ! empty( $pingc_gal_urls ) ? $pingc_gal_urls[0] : '';
+$pingc_shop_page = get_page_by_path( 'shop' );
+$pingc_shop_url  = $pingc_shop_page ? get_permalink( $pingc_shop_page ) : get_post_type_archive_link( 'pingc_product' );
+$pingc_cta_label = ! empty( $settings['card_cta_label'] ) ? $settings['card_cta_label'] : __( 'Add to Cart', 'pingcommerce-for-whatsapp' );
+
+$pingc_init_price = $pingc_active_prc;
+$pingc_init_var   = '';
+if ( ! empty( $pingc_vars ) && is_array( $pingc_vars ) && isset( $pingc_vars[0]['label'] ) ) {
+	$pingc_init_var   = (string) $pingc_vars[0]['label'];
+	$pingc_init_price = isset( $pingc_vars[0]['price'] ) ? (float) $pingc_vars[0]['price'] : $pingc_active_prc;
+}
 ?>
-<div class="pingc-store pingc-single-box">
-	<div class="pingc-single-grid">
-		<div class="pingc-single-media">
-			<div class="pingc-single-stage">
-				<?php if ( $pingc_main_img ) : ?>
-					<img id="pingc-main-img" src="<?php echo esc_url( $pingc_main_img ); ?>" alt="<?php echo esc_attr( get_the_title( $product_id ) ); ?>" />
-				<?php else : ?>
-					<div class="pingc-card__placeholder"><?php echo esc_html( mb_substr( get_the_title( $product_id ), 0, 1 ) ); ?></div>
-				<?php endif; ?>
-			</div>
-			<?php if ( count( $pingc_gal_urls ) > 1 ) : ?>
-				<div class="pingc-single-thumbs">
-					<?php foreach ( $pingc_gal_urls as $pingc_idx => $pingc_url ) : ?>
-						<button type="button" class="pingc-single-thumb <?php echo 0 === $pingc_idx ? 'is-active' : ''; ?>" data-src="<?php echo esc_url( $pingc_url ); ?>">
-							<img src="<?php echo esc_url( $pingc_url ); ?>" alt="" />
-						</button>
-					<?php endforeach; ?>
+<div class="pingc-store pingc-single-wrap">
+	<nav class="pingc-breadcrumb" aria-label="<?php esc_attr_e( 'Breadcrumb', 'pingcommerce-for-whatsapp' ); ?>">
+		<a href="<?php echo esc_url( $pingc_shop_url ); ?>"><?php esc_html_e( 'Shop', 'pingcommerce-for-whatsapp' ); ?></a>
+		<span>&raquo;</span>
+		<?php if ( '' !== $pingc_cat_name ) : ?>
+			<span><?php echo esc_html( $pingc_cat_name ); ?></span>
+			<span>&raquo;</span>
+		<?php endif; ?>
+		<strong><?php echo esc_html( get_the_title( $product_id ) ); ?></strong>
+	</nav>
+
+	<div class="pingc-single-box">
+		<div class="pingc-single-grid">
+			<div class="pingc-single-media">
+				<div class="pingc-single-stage">
+					<?php if ( $pingc_main_img ) : ?>
+						<img id="pingc-main-img" src="<?php echo esc_url( $pingc_main_img ); ?>" alt="<?php echo esc_attr( get_the_title( $product_id ) ); ?>" />
+					<?php else : ?>
+						<div class="pingc-card__placeholder"><?php echo esc_html( mb_substr( get_the_title( $product_id ), 0, 1 ) ); ?></div>
+					<?php endif; ?>
 				</div>
-			<?php endif; ?>
-		</div>
-
-		<div class="pingc-single-info">
-			<div class="pingc-single-badges">
-				<?php if ( '' !== $pingc_cat_name ) : ?>
-					<span class="pingc-card__cat"><?php echo esc_html( $pingc_cat_name ); ?></span>
-				<?php endif; ?>
-				<?php if ( $pingc_stock > 0 ) : ?>
-					<span class="pingc-single-stock is-in"><?php esc_html_e( 'In Stock', 'pingcommerce-for-whatsapp' ); ?></span>
-				<?php else : ?>
-					<span class="pingc-single-stock is-out"><?php esc_html_e( 'Out of Stock', 'pingcommerce-for-whatsapp' ); ?></span>
-				<?php endif; ?>
-			</div>
-
-			<div class="pingc-card__price pingc-card__price--lg">
-				<strong><?php echo esc_html( pingc_format_price( $pingc_active_prc ) ); ?></strong>
-				<?php if ( '' !== $pingc_sale && (float) $pingc_sale > 0 && $pingc_price > (float) $pingc_sale ) : ?>
-					<del><?php echo esc_html( pingc_format_price( $pingc_price ) ); ?></del>
-				<?php endif; ?>
-			</div>
-
-			<?php if ( '' !== $pingc_sku ) : ?>
-				<p class="pingc-muted"><?php esc_html_e( 'SKU:', 'pingcommerce-for-whatsapp' ); ?> <?php echo esc_html( $pingc_sku ); ?></p>
-			<?php endif; ?>
-
-			<?php if ( ! empty( $pingc_vars ) && is_array( $pingc_vars ) ) : ?>
-				<div class="pingc-field">
-					<label for="pingc-single-var"><?php esc_html_e( 'Select Option', 'pingcommerce-for-whatsapp' ); ?></label>
-					<select id="pingc-single-var" class="pingc-input pingc-var-select">
-						<?php foreach ( $pingc_vars as $pingc_v ) : ?>
-							<option value="<?php echo esc_attr( $pingc_v['label'] ); ?>" data-price="<?php echo esc_attr( (string) $pingc_v['price'] ); ?>">
-								<?php echo esc_html( $pingc_v['label'] . ' — ' . pingc_format_price( $pingc_v['price'] ) ); ?>
-							</option>
+				<?php if ( count( $pingc_gal_urls ) > 1 ) : ?>
+					<div class="pingc-single-thumbs">
+						<?php foreach ( $pingc_gal_urls as $pingc_idx => $pingc_url ) : ?>
+							<button type="button" class="pingc-single-thumb <?php echo 0 === $pingc_idx ? 'is-active' : ''; ?>" data-src="<?php echo esc_url( $pingc_url ); ?>">
+								<img src="<?php echo esc_url( $pingc_url ); ?>" alt="" />
+							</button>
 						<?php endforeach; ?>
-					</select>
-				</div>
-			<?php endif; ?>
+					</div>
+				<?php endif; ?>
+			</div>
 
-			<div class="pingc-single-box__actions">
-				<?php if ( $pingc_stock > 0 ) : ?>
-					<button type="button"
-						class="pingc-btn pingc-btn--primary pingc-add-to-cart"
-						data-id="<?php echo esc_attr( (string) $product_id ); ?>"
-						data-title="<?php echo esc_attr( get_the_title( $product_id ) ); ?>"
-						data-price="<?php echo esc_attr( (string) $pingc_active_prc ); ?>">
-						<?php echo esc_html( ! empty( $settings['card_cta_label'] ) ? $settings['card_cta_label'] : __( 'Add to Cart', 'pingcommerce-for-whatsapp' ) ); ?>
-					</button>
-				<?php else : ?>
-					<button type="button" class="pingc-btn pingc-btn--disabled" disabled>
-						<?php esc_html_e( 'Out of Stock', 'pingcommerce-for-whatsapp' ); ?>
-					</button>
+			<div class="pingc-single-info">
+				<div class="pingc-single-badges">
+					<?php if ( '' !== $pingc_cat_name ) : ?>
+						<span class="pingc-card__cat"><?php echo esc_html( $pingc_cat_name ); ?></span>
+					<?php endif; ?>
+					<?php if ( $pingc_stock > 0 ) : ?>
+						<span class="pingc-single-stock is-in"><?php esc_html_e( 'In Stock', 'pingcommerce-for-whatsapp' ); ?></span>
+					<?php else : ?>
+						<span class="pingc-single-stock is-out"><?php esc_html_e( 'Out of Stock', 'pingcommerce-for-whatsapp' ); ?></span>
+					<?php endif; ?>
+					<?php if ( '' !== $pingc_sku ) : ?>
+						<span class="pingc-muted"><?php esc_html_e( 'SKU:', 'pingcommerce-for-whatsapp' ); ?> <?php echo esc_html( $pingc_sku ); ?></span>
+					<?php endif; ?>
+				</div>
+
+				<div class="pingc-card__price pingc-card__price--lg">
+					<strong id="pingc-single-price"><?php echo esc_html( pingc_format_price( $pingc_init_price ) ); ?></strong>
+					<?php if ( $pingc_has_sale ) : ?>
+						<del><?php echo esc_html( pingc_format_price( $pingc_price ) ); ?></del>
+						<span class="pingc-save-badge">
+							<?php
+							/* translators: %d: Discount percentage */
+							echo esc_html( sprintf( __( 'Save %d%%', 'pingcommerce-for-whatsapp' ), $pingc_save_pct ) );
+							?>
+						</span>
+					<?php endif; ?>
+				</div>
+
+				<?php if ( ! empty( $pingc_vars ) && is_array( $pingc_vars ) ) : ?>
+					<div class="pingc-field">
+						<label><?php esc_html_e( 'Select Option', 'pingcommerce-for-whatsapp' ); ?></label>
+						<div class="pingc-var-pills" id="pingc-single-var-pills">
+							<?php foreach ( $pingc_vars as $pingc_vidx => $pingc_v ) : ?>
+								<button type="button"
+									class="pingc-var-pill <?php echo 0 === $pingc_vidx ? 'is-active' : ''; ?>"
+									data-label="<?php echo esc_attr( $pingc_v['label'] ); ?>"
+									data-price="<?php echo esc_attr( (string) $pingc_v['price'] ); ?>">
+									<?php echo esc_html( $pingc_v['label'] ); ?>
+								</button>
+							<?php endforeach; ?>
+						</div>
+					</div>
 				<?php endif; ?>
 
-				<button type="button" id="pingc-open-cart-btn" class="pingc-btn pingc-btn--outline">
-					<?php esc_html_e( 'Cart', 'pingcommerce-for-whatsapp' ); ?> (<span id="pingc-cart-count">0</span>)
-				</button>
+				<div class="pingc-single-qty-row">
+					<span class="pingc-qty-label"><?php esc_html_e( 'Qty', 'pingcommerce-for-whatsapp' ); ?></span>
+					<div class="pingc-single-qty">
+						<button type="button" id="pingc-qty-minus" aria-label="<?php esc_attr_e( 'Decrease quantity', 'pingcommerce-for-whatsapp' ); ?>">-</button>
+						<input type="number" id="pingc-single-qty-val" value="1" min="1" max="<?php echo esc_attr( (string) max( 1, $pingc_stock ) ); ?>" readonly />
+						<button type="button" id="pingc-qty-plus" aria-label="<?php esc_attr_e( 'Increase quantity', 'pingcommerce-for-whatsapp' ); ?>">+</button>
+					</div>
+					<button type="button" id="pingc-open-cart-btn" class="pingc-btn pingc-btn--outline pingc-cart-pill-btn">
+						<?php esc_html_e( 'Cart', 'pingcommerce-for-whatsapp' ); ?> (<span id="pingc-cart-count">0</span>)
+					</button>
+				</div>
+
+				<div class="pingc-single-cta-row">
+					<?php if ( $pingc_stock > 0 ) : ?>
+						<button type="button"
+							class="pingc-btn pingc-btn--outline pingc-single-add"
+							data-id="<?php echo esc_attr( (string) $product_id ); ?>"
+							data-title="<?php echo esc_attr( get_the_title( $product_id ) ); ?>"
+							data-price="<?php echo esc_attr( (string) $pingc_init_price ); ?>"
+							data-var="<?php echo esc_attr( $pingc_init_var ); ?>">
+							<?php echo esc_html( $pingc_cta_label ); ?>
+						</button>
+						<button type="button"
+							class="pingc-btn pingc-btn--primary pingc-single-buy"
+							data-id="<?php echo esc_attr( (string) $product_id ); ?>"
+							data-title="<?php echo esc_attr( get_the_title( $product_id ) ); ?>"
+							data-price="<?php echo esc_attr( (string) $pingc_init_price ); ?>"
+							data-var="<?php echo esc_attr( $pingc_init_var ); ?>">
+							<?php esc_html_e( 'Buy Now on WhatsApp', 'pingcommerce-for-whatsapp' ); ?>
+						</button>
+					<?php else : ?>
+						<button type="button" class="pingc-btn pingc-btn--disabled pingc-btn--full" disabled>
+							<?php esc_html_e( 'Out of Stock', 'pingcommerce-for-whatsapp' ); ?>
+						</button>
+					<?php endif; ?>
+				</div>
+
+				<div class="pingc-trust-box">
+					<div class="pingc-trust-item">
+						<strong><?php esc_html_e( 'Secure Payment', 'pingcommerce-for-whatsapp' ); ?></strong>
+						<span><?php esc_html_e( 'COD, bKash & Nagad', 'pingcommerce-for-whatsapp' ); ?></span>
+					</div>
+					<div class="pingc-trust-item">
+						<strong><?php esc_html_e( 'Fast Delivery', 'pingcommerce-for-whatsapp' ); ?></strong>
+						<span><?php esc_html_e( 'All over Bangladesh', 'pingcommerce-for-whatsapp' ); ?></span>
+					</div>
+					<div class="pingc-trust-item">
+						<strong><?php esc_html_e( 'Direct Support', 'pingcommerce-for-whatsapp' ); ?></strong>
+						<span><?php esc_html_e( 'Instant WhatsApp chat', 'pingcommerce-for-whatsapp' ); ?></span>
+					</div>
+				</div>
 			</div>
 		</div>
 	</div>
+
+	<?php if ( ! empty( $product_desc ) ) : ?>
+		<section class="pingc-single-desc-card">
+			<h3><?php esc_html_e( 'Product Description', 'pingcommerce-for-whatsapp' ); ?></h3>
+			<div class="pingc-single-desc-body">
+				<?php echo wp_kses_post( $product_desc ); ?>
+			</div>
+		</section>
+	<?php endif; ?>
+
+	<?php if ( ! empty( $related_products ) ) : ?>
+		<section class="pingc-related-sec">
+			<h3><?php esc_html_e( 'You May Also Like', 'pingcommerce-for-whatsapp' ); ?></h3>
+			<div class="pingc-related-grid">
+				<?php
+				foreach ( $related_products as $pingc_rel ) :
+					$pingc_rid   = $pingc_rel->ID;
+					$pingc_rp    = (float) get_post_meta( $pingc_rid, '_pingc_price', true );
+					$pingc_rs    = get_post_meta( $pingc_rid, '_pingc_sale_price', true );
+					$pingc_rprc  = ( '' !== $pingc_rs && (float) $pingc_rs > 0 ) ? (float) $pingc_rs : $pingc_rp;
+					$pingc_rimg  = get_the_post_thumbnail_url( $pingc_rid, 'medium' );
+					?>
+					<article class="pingc-card">
+						<a href="<?php echo esc_url( get_permalink( $pingc_rid ) ); ?>" class="pingc-card__media">
+							<?php if ( $pingc_rimg ) : ?>
+								<img src="<?php echo esc_url( $pingc_rimg ); ?>" alt="<?php echo esc_attr( $pingc_rel->post_title ); ?>" loading="lazy" />
+							<?php else : ?>
+								<div class="pingc-card__placeholder"><?php echo esc_html( mb_substr( $pingc_rel->post_title, 0, 1 ) ); ?></div>
+							<?php endif; ?>
+						</a>
+						<div class="pingc-card__body">
+							<h4 class="pingc-card__title">
+								<a href="<?php echo esc_url( get_permalink( $pingc_rid ) ); ?>"><?php echo esc_html( $pingc_rel->post_title ); ?></a>
+							</h4>
+							<div class="pingc-card__price">
+								<strong><?php echo esc_html( pingc_format_price( $pingc_rprc ) ); ?></strong>
+							</div>
+						</div>
+					</article>
+				<?php endforeach; ?>
+			</div>
+		</section>
+	<?php endif; ?>
 </div>

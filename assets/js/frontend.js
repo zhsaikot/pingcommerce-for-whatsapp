@@ -135,6 +135,96 @@
 		});
 	}
 
+	// Single product variation pills, qty stepper, Add to Cart & Buy Now
+	var singleAddBtn = document.querySelector('.pingc-single-add');
+	var singleBuyBtn = document.querySelector('.pingc-single-buy');
+	var singleQtyInput = document.getElementById('pingc-single-qty-val');
+	var singlePriceEl = document.getElementById('pingc-single-price');
+	var qtyMinusBtn = document.getElementById('pingc-qty-minus');
+	var qtyPlusBtn = document.getElementById('pingc-qty-plus');
+
+	if (qtyMinusBtn && singleQtyInput) {
+		qtyMinusBtn.addEventListener('click', function () {
+			var v = parseInt(singleQtyInput.value || '1', 10);
+			if (v > 1) {
+				singleQtyInput.value = String(v - 1);
+			}
+		});
+	}
+	if (qtyPlusBtn && singleQtyInput) {
+		qtyPlusBtn.addEventListener('click', function () {
+			var v = parseInt(singleQtyInput.value || '1', 10);
+			var max = parseInt(singleQtyInput.getAttribute('max') || '99', 10);
+			if (v < max) {
+				singleQtyInput.value = String(v + 1);
+			}
+		});
+	}
+
+	document.querySelectorAll('.pingc-var-pill').forEach(function (pill) {
+		pill.addEventListener('click', function () {
+			document.querySelectorAll('.pingc-var-pill').forEach(function (p) { p.classList.remove('is-active'); });
+			pill.classList.add('is-active');
+			var lbl = pill.getAttribute('data-label') || '';
+			var prc = pill.getAttribute('data-price') || '0';
+			if (singlePriceEl) {
+				singlePriceEl.textContent = fmt(prc);
+			}
+			[singleAddBtn, singleBuyBtn].forEach(function (b) {
+				if (b) {
+					b.setAttribute('data-var', lbl);
+					b.setAttribute('data-price', prc);
+				}
+			});
+		});
+	});
+
+	var addSingleItem = function (btn, openCheckout) {
+		var pid = parseInt(btn.getAttribute('data-id'), 10);
+		var title = btn.getAttribute('data-title');
+		var price = Number(btn.getAttribute('data-price'));
+		var variation = btn.getAttribute('data-var') || '';
+		var qty = singleQtyInput ? Math.max(1, parseInt(singleQtyInput.value || '1', 10)) : 1;
+
+		var existing = cart.find(function (i) {
+			return i.product_id === pid && i.variation === variation;
+		});
+		if (existing) {
+			existing.qty += qty;
+		} else {
+			cart.push({
+				product_id: pid,
+				title: title,
+				variation: variation,
+				price: price,
+				qty: qty,
+			});
+		}
+		saveCart();
+
+		if (openCheckout) {
+			var cm = document.getElementById('pingc-checkout-modal');
+			if (cm) {
+				document.getElementById('pingc-checkout-form-wrap').removeAttribute('hidden');
+				document.getElementById('pingc-confirmation-wrap').setAttribute('hidden', 'hidden');
+				updateCheckoutTotal();
+				cm.removeAttribute('hidden');
+			}
+		} else {
+			var dr = document.getElementById('pingc-cart-drawer');
+			if (dr) {
+				dr.removeAttribute('hidden');
+			}
+		}
+	};
+
+	if (singleAddBtn) {
+		singleAddBtn.addEventListener('click', function () { addSingleItem(singleAddBtn, false); });
+	}
+	if (singleBuyBtn) {
+		singleBuyBtn.addEventListener('click', function () { addSingleItem(singleBuyBtn, true); });
+	}
+
 	// Variation price preview on cards
 	document.querySelectorAll('.pingc-var-select').forEach(function (sel) {
 		sel.addEventListener('change', function () {
