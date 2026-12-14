@@ -288,10 +288,24 @@
 	margin-bottom: 10px;
 }
 .pingc-var-row {
-	display: grid;
-	grid-template-columns: 1fr 140px 36px;
-	gap: 10px;
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
 	align-items: center;
+}
+.pingc-var-row .pingc-var-type { width: 145px; flex: 0 0 auto; }
+.pingc-var-row .pingc-var-label { flex: 1 1 180px; min-width: 140px; width: auto; }
+.pingc-var-row .pingc-var-price { width: 120px; flex: 0 0 auto; }
+.pingc-var-color[hidden] { display: none; }
+.pingc-var-color {
+	width: 36px;
+	height: 36px;
+	flex: 0 0 auto;
+	padding: 2px;
+	border: 1px solid #e7ebf2;
+	border-radius: 8px;
+	background: #ffffff;
+	cursor: pointer;
 }
 .pingc-var-row .pingc-input {
 	border-radius: 8px;

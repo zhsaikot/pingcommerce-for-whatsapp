@@ -50,10 +50,20 @@ class PingC_Order_Manager {
 			$raw_vars = get_post_meta( $product_id, '_pingc_variations', true );
 			$decoded  = $raw_vars ? json_decode( $raw_vars, true ) : array();
 			if ( is_array( $decoded ) ) {
+				$matched = false;
 				foreach ( $decoded as $var ) {
 					if ( isset( $var['label'] ) && $var['label'] === $variation && isset( $var['price'] ) ) {
 						$unit_price = (float) $var['price'];
+						$matched    = true;
 						break;
+					}
+				}
+				if ( ! $matched && false !== strpos( $variation, '/' ) ) {
+					$parts = array_map( 'trim', explode( '/', $variation ) );
+					foreach ( $decoded as $var ) {
+						if ( isset( $var['label'], $var['price'] ) && in_array( $var['label'], $parts, true ) ) {
+							$unit_price = (float) $var['price'];
+						}
 					}
 				}
 			}

@@ -163,9 +163,20 @@
 
 	document.querySelectorAll('.pingc-var-pill').forEach(function (pill) {
 		pill.addEventListener('click', function () {
-			document.querySelectorAll('.pingc-var-pill').forEach(function (p) { p.classList.remove('is-active'); });
+			var group = pill.closest('.pingc-var-pills');
+			if (group) {
+				group.querySelectorAll('.pingc-var-pill').forEach(function (p) { p.classList.remove('is-active'); });
+			}
 			pill.classList.add('is-active');
-			var lbl = pill.getAttribute('data-label') || '';
+
+			var selectedLabels = [];
+			document.querySelectorAll('.pingc-var-pills').forEach(function (g) {
+				var act = g.querySelector('.pingc-var-pill.is-active');
+				if (act && act.getAttribute('data-label')) {
+					selectedLabels.push(act.getAttribute('data-label'));
+				}
+			});
+			var lbl = selectedLabels.join(' / ');
 			var prc = pill.getAttribute('data-price') || '0';
 			if (singlePriceEl) {
 				singlePriceEl.textContent = fmt(prc);

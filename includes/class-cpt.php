@@ -190,25 +190,45 @@ class PingC_CPT {
 			</div>
 
 			<div class="pingc-meta-field pingc-meta-field--full" id="pingc-variations-wrap">
-				<label><?php esc_html_e( 'Variations (Optional)', 'pingcommerce-for-whatsapp' ); ?></label>
+				<label><?php esc_html_e( 'Variations (Size, Color, Weight, Flavor, etc.)', 'pingcommerce-for-whatsapp' ); ?></label>
 				<?php
 				$decoded_vars = $variations ? json_decode( (string) $variations, true ) : array();
 				if ( ! is_array( $decoded_vars ) ) {
 					$decoded_vars = array();
 				}
+				$var_types = array(
+					'Size'     => __( 'Size', 'pingcommerce-for-whatsapp' ),
+					'Color'    => __( 'Color', 'pingcommerce-for-whatsapp' ),
+					'Weight'   => __( 'Weight', 'pingcommerce-for-whatsapp' ),
+					'Flavor'   => __( 'Flavor', 'pingcommerce-for-whatsapp' ),
+					'Capacity' => __( 'Capacity', 'pingcommerce-for-whatsapp' ),
+					'Material' => __( 'Material', 'pingcommerce-for-whatsapp' ),
+					'Pack'     => __( 'Pack', 'pingcommerce-for-whatsapp' ),
+					'Option'   => __( 'Custom Option', 'pingcommerce-for-whatsapp' ),
+				);
 				?>
 				<p id="pingc-var-empty" class="pingc-var-empty" <?php echo ! empty( $decoded_vars ) ? 'hidden' : ''; ?>>
-					<?php esc_html_e( "No variations added. Click '+ Add Variation' to add Size, Weight, or Colour options.", 'pingcommerce-for-whatsapp' ); ?>
+					<?php esc_html_e( "No variations added. Click '+ Add Variation' to add Size, Color, Weight, or Flavor options.", 'pingcommerce-for-whatsapp' ); ?>
 				</p>
 				<div id="pingc-var-rows" class="pingc-var-rows">
 					<?php foreach ( $decoded_vars as $pingc_var ) : ?>
 						<?php
+						$pingc_v_type  = isset( $pingc_var['type'] ) && '' !== $pingc_var['type'] ? (string) $pingc_var['type'] : 'Option';
 						$pingc_v_label = isset( $pingc_var['label'] ) ? (string) $pingc_var['label'] : '';
+						$pingc_v_color = isset( $pingc_var['color'] ) && '' !== $pingc_var['color'] ? (string) $pingc_var['color'] : '#16a36a';
 						$pingc_v_price = isset( $pingc_var['price'] ) ? (string) $pingc_var['price'] : '';
 						?>
 						<div class="pingc-var-row">
-							<input type="text" name="pingc_var_label[]" value="<?php echo esc_attr( $pingc_v_label ); ?>" class="pingc-input" placeholder="<?php esc_attr_e( 'e.g., 500g, 1kg, Red - L', 'pingcommerce-for-whatsapp' ); ?>" />
-							<input type="number" step="0.01" min="0" name="pingc_var_price[]" value="<?php echo esc_attr( $pingc_v_price ); ?>" class="pingc-input" placeholder="<?php esc_attr_e( 'e.g., 650', 'pingcommerce-for-whatsapp' ); ?>" />
+							<select name="pingc_var_type[]" class="pingc-input pingc-var-type" aria-label="<?php esc_attr_e( 'Variation type', 'pingcommerce-for-whatsapp' ); ?>">
+								<?php foreach ( $var_types as $pingc_vt_key => $pingc_vt_lbl ) : ?>
+									<option value="<?php echo esc_attr( $pingc_vt_key ); ?>" <?php selected( $pingc_v_type, $pingc_vt_key ); ?>>
+										<?php echo esc_html( $pingc_vt_lbl ); ?>
+									</option>
+								<?php endforeach; ?>
+							</select>
+							<input type="text" name="pingc_var_label[]" value="<?php echo esc_attr( $pingc_v_label ); ?>" class="pingc-input pingc-var-label" placeholder="<?php esc_attr_e( 'Value (e.g. XL, Red, 1kg)', 'pingcommerce-for-whatsapp' ); ?>" />
+							<input type="color" name="pingc_var_color[]" value="<?php echo esc_attr( $pingc_v_color ); ?>" class="pingc-var-color" <?php echo 'Color' !== $pingc_v_type ? 'hidden' : ''; ?> aria-label="<?php esc_attr_e( 'Color swatch', 'pingcommerce-for-whatsapp' ); ?>" />
+							<input type="number" step="0.01" min="0" name="pingc_var_price[]" value="<?php echo esc_attr( $pingc_v_price ); ?>" class="pingc-input pingc-var-price" placeholder="<?php esc_attr_e( 'Price (e.g. 650)', 'pingcommerce-for-whatsapp' ); ?>" />
 							<button type="button" class="pingc-var-remove" aria-label="<?php esc_attr_e( 'Remove variation', 'pingcommerce-for-whatsapp' ); ?>">&times;</button>
 						</div>
 					<?php endforeach; ?>
@@ -220,8 +240,14 @@ class PingC_CPT {
 				</div>
 				<template id="pingc-variation-row-tpl">
 					<div class="pingc-var-row">
-						<input type="text" name="pingc_var_label[]" value="" class="pingc-input" placeholder="<?php esc_attr_e( 'e.g., 500g, 1kg, Red - L', 'pingcommerce-for-whatsapp' ); ?>" />
-						<input type="number" step="0.01" min="0" name="pingc_var_price[]" value="" class="pingc-input" placeholder="<?php esc_attr_e( 'e.g., 650', 'pingcommerce-for-whatsapp' ); ?>" />
+						<select name="pingc_var_type[]" class="pingc-input pingc-var-type" aria-label="<?php esc_attr_e( 'Variation type', 'pingcommerce-for-whatsapp' ); ?>">
+							<?php foreach ( $var_types as $pingc_vt_key => $pingc_vt_lbl ) : ?>
+								<option value="<?php echo esc_attr( $pingc_vt_key ); ?>"><?php echo esc_html( $pingc_vt_lbl ); ?></option>
+							<?php endforeach; ?>
+						</select>
+						<input type="text" name="pingc_var_label[]" value="" class="pingc-input pingc-var-label" placeholder="<?php esc_attr_e( 'Value (e.g. XL, Red, 1kg)', 'pingcommerce-for-whatsapp' ); ?>" />
+						<input type="color" name="pingc_var_color[]" value="#16a36a" class="pingc-var-color" hidden aria-label="<?php esc_attr_e( 'Color swatch', 'pingcommerce-for-whatsapp' ); ?>" />
+						<input type="number" step="0.01" min="0" name="pingc_var_price[]" value="" class="pingc-input pingc-var-price" placeholder="<?php esc_attr_e( 'Price (e.g. 650)', 'pingcommerce-for-whatsapp' ); ?>" />
 						<button type="button" class="pingc-var-remove" aria-label="<?php esc_attr_e( 'Remove variation', 'pingcommerce-for-whatsapp' ); ?>">&times;</button>
 					</div>
 				</template>
@@ -258,19 +284,34 @@ class PingC_CPT {
 		$gallery    = isset( $_POST['pingc_gallery'] ) ? sanitize_text_field( wp_unslash( $_POST['pingc_gallery'] ) ) : '';
 
 		// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
+		$raw_types  = isset( $_POST['pingc_var_type'] ) && is_array( $_POST['pingc_var_type'] ) ? wp_unslash( $_POST['pingc_var_type'] ) : array();
+		// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
 		$raw_labels = isset( $_POST['pingc_var_label'] ) && is_array( $_POST['pingc_var_label'] ) ? wp_unslash( $_POST['pingc_var_label'] ) : array();
+		// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
+		$raw_colors = isset( $_POST['pingc_var_color'] ) && is_array( $_POST['pingc_var_color'] ) ? wp_unslash( $_POST['pingc_var_color'] ) : array();
 		// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
 		$raw_prices = isset( $_POST['pingc_var_price'] ) && is_array( $_POST['pingc_var_price'] ) ? wp_unslash( $_POST['pingc_var_price'] ) : array();
 
+		$active_base    = ( '' !== $sale_price && (float) $sale_price > 0 ) ? max( 0, $sale_price ) : max( 0, $price );
 		$sanitized_vars = array();
 		foreach ( $raw_labels as $idx => $raw_label ) {
 			$label = sanitize_text_field( (string) $raw_label );
 			if ( '' === trim( $label ) ) {
 				continue;
 			}
-			$var_price        = isset( $raw_prices[ $idx ] ) && '' !== $raw_prices[ $idx ] ? max( 0, floatval( $raw_prices[ $idx ] ) ) : max( 0, $price );
+			$vtype  = isset( $raw_types[ $idx ] ) ? sanitize_text_field( (string) $raw_types[ $idx ] ) : 'Option';
+			$vcolor = '';
+			if ( 'Color' === $vtype && isset( $raw_colors[ $idx ] ) ) {
+				$hex = sanitize_hex_color( (string) $raw_colors[ $idx ] );
+				if ( $hex ) {
+					$vcolor = $hex;
+				}
+			}
+			$var_price        = isset( $raw_prices[ $idx ] ) && '' !== $raw_prices[ $idx ] ? max( 0, floatval( $raw_prices[ $idx ] ) ) : $active_base;
 			$sanitized_vars[] = array(
+				'type'  => $vtype,
 				'label' => $label,
+				'color' => $vcolor,
 				'price' => $var_price,
 			);
 		}

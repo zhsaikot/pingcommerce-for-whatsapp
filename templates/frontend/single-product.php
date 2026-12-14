@@ -41,9 +41,25 @@ $pingc_cta_label = ! empty( $settings['card_cta_label'] ) ? $settings['card_cta_
 
 $pingc_init_price = $pingc_active_prc;
 $pingc_init_var   = '';
-if ( ! empty( $pingc_vars ) && is_array( $pingc_vars ) && isset( $pingc_vars[0]['label'] ) ) {
-	$pingc_init_var   = (string) $pingc_vars[0]['label'];
-	$pingc_init_price = isset( $pingc_vars[0]['price'] ) ? (float) $pingc_vars[0]['price'] : $pingc_active_prc;
+$pingc_var_groups = array();
+if ( ! empty( $pingc_vars ) && is_array( $pingc_vars ) ) {
+	foreach ( $pingc_vars as $pingc_v ) {
+		if ( empty( $pingc_v['label'] ) ) {
+			continue;
+		}
+		$pingc_gtype                        = ! empty( $pingc_v['type'] ) && 'Option' !== $pingc_v['type'] ? (string) $pingc_v['type'] : __( 'Select Option', 'pingcommerce-for-whatsapp' );
+		$pingc_var_groups[ $pingc_gtype ][] = $pingc_v;
+	}
+	$pingc_init_labels = array();
+	foreach ( $pingc_var_groups as $pingc_gitems ) {
+		if ( ! empty( $pingc_gitems[0]['label'] ) ) {
+			$pingc_init_labels[] = (string) $pingc_gitems[0]['label'];
+			if ( isset( $pingc_gitems[0]['price'] ) ) {
+				$pingc_init_price = (float) $pingc_gitems[0]['price'];
+			}
+		}
+	}
+	$pingc_init_var = implode( ' / ', $pingc_init_labels );
 }
 ?>
 <div class="pingc-store pingc-single-wrap">
@@ -106,20 +122,25 @@ if ( ! empty( $pingc_vars ) && is_array( $pingc_vars ) && isset( $pingc_vars[0][
 					<?php endif; ?>
 				</div>
 
-				<?php if ( ! empty( $pingc_vars ) && is_array( $pingc_vars ) ) : ?>
-					<div class="pingc-field">
-						<label><?php esc_html_e( 'Select Option', 'pingcommerce-for-whatsapp' ); ?></label>
-						<div class="pingc-var-pills" id="pingc-single-var-pills">
-							<?php foreach ( $pingc_vars as $pingc_vidx => $pingc_v ) : ?>
-								<button type="button"
-									class="pingc-var-pill <?php echo 0 === $pingc_vidx ? 'is-active' : ''; ?>"
-									data-label="<?php echo esc_attr( $pingc_v['label'] ); ?>"
-									data-price="<?php echo esc_attr( (string) $pingc_v['price'] ); ?>">
-									<?php echo esc_html( $pingc_v['label'] ); ?>
-								</button>
-							<?php endforeach; ?>
+				<?php if ( ! empty( $pingc_var_groups ) ) : ?>
+					<?php foreach ( $pingc_var_groups as $pingc_gname => $pingc_gitems ) : ?>
+						<div class="pingc-field">
+							<label><?php echo esc_html( $pingc_gname ); ?></label>
+							<div class="pingc-var-pills">
+								<?php foreach ( $pingc_gitems as $pingc_vidx => $pingc_v ) : ?>
+									<button type="button"
+										class="pingc-var-pill <?php echo 0 === $pingc_vidx ? 'is-active' : ''; ?>"
+										data-label="<?php echo esc_attr( $pingc_v['label'] ); ?>"
+										data-price="<?php echo esc_attr( (string) $pingc_v['price'] ); ?>">
+										<?php if ( ! empty( $pingc_v['color'] ) ) : ?>
+											<span class="pingc-swatch-dot" style="background-color:<?php echo esc_attr( $pingc_v['color'] ); ?>;"></span>
+										<?php endif; ?>
+										<?php echo esc_html( $pingc_v['label'] ); ?>
+									</button>
+								<?php endforeach; ?>
+							</div>
 						</div>
-					</div>
+					<?php endforeach; ?>
 				<?php endif; ?>
 
 				<div class="pingc-single-qty-row">

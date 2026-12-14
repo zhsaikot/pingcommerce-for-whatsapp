@@ -103,6 +103,20 @@
 			}
 		});
 
+		varRows.addEventListener('change', function (e) {
+			if (e.target && e.target.classList.contains('pingc-var-type')) {
+				var row = e.target.closest('.pingc-var-row');
+				var colorInput = row ? row.querySelector('.pingc-var-color') : null;
+				if (colorInput) {
+					if (e.target.value === 'Color') {
+						colorInput.removeAttribute('hidden');
+					} else {
+						colorInput.setAttribute('hidden', 'hidden');
+					}
+				}
+			}
+		});
+
 		varRows.addEventListener('click', function (e) {
 			if (e.target && e.target.classList.contains('pingc-var-remove')) {
 				var row = e.target.closest('.pingc-var-row');
