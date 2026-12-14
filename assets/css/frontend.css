@@ -216,36 +216,82 @@
 	padding: 3px 8px;
 	border-radius: 6px;
 }
+.pingc-attr-label {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	font-size: 12px;
+	font-weight: 700;
+	letter-spacing: 0.05em;
+	text-transform: uppercase;
+	color: var(--pc-ink);
+}
+.pingc-selected-val {
+	font-weight: 500;
+	text-transform: none;
+	letter-spacing: 0;
+	color: var(--pc-muted);
+}
 .pingc-var-pills {
 	display: flex;
 	flex-wrap: wrap;
-	gap: 8px;
+	gap: 10px;
 }
-.pingc-var-pill {
+.pingc-store button.pingc-size-pill[type="button"] {
 	display: inline-flex;
 	align-items: center;
-	gap: 6px;
-	padding: 7px 14px;
-	border-radius: 8px;
-	border: 1px solid var(--pc-border);
+	justify-content: center;
+	min-width: 48px;
+	height: 40px;
+	padding: 0 16px;
+	border-radius: 12px;
+	border: 1px solid #d9dee7;
 	background: #ffffff;
 	color: var(--pc-ink);
 	font-size: 13px;
 	font-weight: 600;
+	line-height: 1;
 	cursor: pointer;
+	transition: all 0.15s ease;
 }
-.pingc-swatch-dot {
-	display: inline-block;
-	width: 12px;
-	height: 12px;
+.pingc-store button.pingc-size-pill[type="button"]:hover {
+	border-color: var(--pc-ink);
+	background: #ffffff;
+	color: var(--pc-ink);
+}
+.pingc-store button.pingc-size-pill[type="button"].is-active {
+	border-color: var(--pc-ink);
+	background: var(--pc-ink);
+	color: #ffffff;
+}
+.pingc-store button.pingc-color-swatch[type="button"] {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 34px;
+	height: 34px;
+	min-width: 34px;
+	padding: 3px;
 	border-radius: 50%;
-	border: 1px solid rgba(0, 0, 0, 0.15);
-	flex-shrink: 0;
+	border: 1.5px solid #d1d5db;
+	background: #ffffff;
+	cursor: pointer;
+	transition: border-color 0.15s ease, transform 0.15s ease;
 }
-.pingc-var-pill.is-active {
-	border-color: var(--pc-green);
-	background: var(--pc-green-soft);
-	color: var(--pc-green-hover);
+.pingc-store button.pingc-color-swatch[type="button"]:hover {
+	transform: scale(1.06);
+	background: #ffffff;
+}
+.pingc-store button.pingc-color-swatch[type="button"].is-active {
+	border: 2px solid var(--pc-ink);
+	background: #ffffff;
+}
+.pingc-color-circle {
+	display: block;
+	width: 100%;
+	height: 100%;
+	border-radius: 50%;
+	border: 1px solid rgba(0, 0, 0, 0.08);
 }
 .pingc-single-qty-row {
 	display: flex;

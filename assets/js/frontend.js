@@ -169,6 +169,12 @@
 			}
 			pill.classList.add('is-active');
 
+			var attrWrap = pill.closest('.pingc-attr-group');
+			var selValEl = attrWrap ? attrWrap.querySelector('.pingc-selected-val') : null;
+			if (selValEl) {
+				selValEl.textContent = pill.getAttribute('data-label') || '';
+			}
+
 			var selectedLabels = [];
 			document.querySelectorAll('.pingc-var-pills').forEach(function (g) {
 				var act = g.querySelector('.pingc-var-pill.is-active');

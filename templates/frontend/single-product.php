@@ -124,19 +124,33 @@ if ( ! empty( $pingc_vars ) && is_array( $pingc_vars ) ) {
 
 				<?php if ( ! empty( $pingc_var_groups ) ) : ?>
 					<?php foreach ( $pingc_var_groups as $pingc_gname => $pingc_gitems ) : ?>
-						<div class="pingc-field">
-							<label><?php echo esc_html( $pingc_gname ); ?></label>
+						<?php $pingc_is_color = ( 'Color' === $pingc_gname ); ?>
+						<div class="pingc-field pingc-attr-group">
+							<label class="pingc-attr-label">
+								<span><?php echo esc_html( $pingc_gname ); ?></span>
+								<?php if ( $pingc_is_color && ! empty( $pingc_gitems[0]['label'] ) ) : ?>
+									<strong class="pingc-selected-val"><?php echo esc_html( $pingc_gitems[0]['label'] ); ?></strong>
+								<?php endif; ?>
+							</label>
 							<div class="pingc-var-pills">
 								<?php foreach ( $pingc_gitems as $pingc_vidx => $pingc_v ) : ?>
-									<button type="button"
-										class="pingc-var-pill <?php echo 0 === $pingc_vidx ? 'is-active' : ''; ?>"
-										data-label="<?php echo esc_attr( $pingc_v['label'] ); ?>"
-										data-price="<?php echo esc_attr( (string) $pingc_v['price'] ); ?>">
-										<?php if ( ! empty( $pingc_v['color'] ) ) : ?>
-											<span class="pingc-swatch-dot" style="background-color:<?php echo esc_attr( $pingc_v['color'] ); ?>;"></span>
-										<?php endif; ?>
-										<?php echo esc_html( $pingc_v['label'] ); ?>
-									</button>
+									<?php if ( $pingc_is_color && ! empty( $pingc_v['color'] ) ) : ?>
+										<button type="button"
+											class="pingc-var-pill pingc-color-swatch <?php echo 0 === $pingc_vidx ? 'is-active' : ''; ?>"
+											data-label="<?php echo esc_attr( $pingc_v['label'] ); ?>"
+											data-price="<?php echo esc_attr( (string) $pingc_v['price'] ); ?>"
+											title="<?php echo esc_attr( $pingc_v['label'] ); ?>"
+											aria-label="<?php echo esc_attr( $pingc_v['label'] ); ?>">
+											<span class="pingc-color-circle" style="background-color:<?php echo esc_attr( $pingc_v['color'] ); ?>;"></span>
+										</button>
+									<?php else : ?>
+										<button type="button"
+											class="pingc-var-pill pingc-size-pill <?php echo 0 === $pingc_vidx ? 'is-active' : ''; ?>"
+											data-label="<?php echo esc_attr( $pingc_v['label'] ); ?>"
+											data-price="<?php echo esc_attr( (string) $pingc_v['price'] ); ?>">
+											<?php echo esc_html( $pingc_v['label'] ); ?>
+										</button>
+									<?php endif; ?>
 								<?php endforeach; ?>
 							</div>
 						</div>
