@@ -54,7 +54,7 @@ class PingC_Admin_Menu {
 
 		add_menu_page(
 			__( 'PingCommerce', 'pingcommerce-for-whatsapp' ),
-			__( 'PingCommerce', 'pingcommerce-for-whatsapp' ) . $badge_html,
+			__( 'PingCommerce', 'pingcommerce-for-whatsapp' ),
 			'manage_options',
 			'pingc-overview',
 			array( __CLASS__, 'render_overview' ),
@@ -113,7 +113,10 @@ class PingC_Admin_Menu {
 	 * @return void
 	 */
 	public static function menu_icon_styles() {
-		echo '<style>#adminmenu .toplevel_page_pingc-overview .wp-menu-image img{width:20px;height:20px;padding:7px 0;opacity:1;}</style>';
+		echo '<style>'
+			. '#adminmenu .toplevel_page_pingc-overview .wp-menu-image img{width:20px;height:20px;padding:7px 0;opacity:1;}'
+			. '#adminmenu .toplevel_page_pingc-overview .wp-submenu .awaiting-mod{display:inline-flex;align-items:center;justify-content:center;min-width:18px;height:18px;padding:0 6px;border-radius:999px;background:#d63638;color:#fff;font-size:11px;font-weight:700;line-height:1;margin:0 0 0 6px;vertical-align:middle;}'
+			. '</style>';
 	}
 
 	/**
