@@ -91,6 +91,8 @@ class PingC_Activator {
 			'store_name'            => get_bloginfo( 'name' ),
 			'currency'              => 'BDT',
 			'stock_deduction_stage' => 'confirmed',
+			'shop_slug'             => 'product',
+			'product_slug'          => 'product',
 			'whatsapp_number'       => '',
 			'whatsapp_greeting'     => 'Hello! I would like to place an order:',
 			'floating_wa_enabled'   => 1,

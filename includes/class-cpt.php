@@ -48,17 +48,21 @@ class PingC_CPT {
 			'not_found_in_trash' => __( 'No products found in Trash.', 'pingcommerce-for-whatsapp' ),
 		);
 
+		$settings     = pingc_get_settings();
+		$shop_slug    = ! empty( $settings['shop_slug'] ) ? sanitize_title( $settings['shop_slug'] ) : 'product';
+		$product_slug = ! empty( $settings['product_slug'] ) ? sanitize_title( $settings['product_slug'] ) : 'product';
+
 		register_post_type(
 			'pingc_product',
 			array(
 				'labels'             => $labels,
 				'public'             => true,
-				'has_archive'        => true,
+				'has_archive'        => $shop_slug,
 				'show_in_menu'       => false,
 				'show_in_rest'       => true,
 				'supports'           => array( 'title', 'editor', 'thumbnail', 'excerpt' ),
 				'rewrite'            => array(
-					'slug'       => 'product',
+					'slug'       => $product_slug,
 					'with_front' => false,
 				),
 				'menu_icon'          => 'dashicons-cart',
@@ -93,9 +97,9 @@ class PingC_CPT {
 			)
 		);
 
-		if ( '1.0.1' !== get_option( 'pingc_rewrite_version' ) ) {
+		if ( '1.0.2' !== get_option( 'pingc_rewrite_version' ) ) {
 			flush_rewrite_rules( false );
-			update_option( 'pingc_rewrite_version', '1.0.1' );
+			update_option( 'pingc_rewrite_version', '1.0.2' );
 		}
 	}
 

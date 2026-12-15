@@ -31,6 +31,7 @@ class PingC_Frontend {
 		add_action( 'init', array( __CLASS__, 'register_block' ) );
 		add_filter( 'the_content', array( __CLASS__, 'filter_single_product_content' ) );
 		add_filter( 'post_thumbnail_html', array( __CLASS__, 'hide_theme_single_thumbnail' ), 10, 2 );
+		add_filter( 'template_include', array( __CLASS__, 'override_archive_template' ) );
 		add_action( 'wp_enqueue_scripts', array( __CLASS__, 'maybe_enqueue_assets' ) );
 		add_action( 'wp_footer', array( __CLASS__, 'render_footer_overlays' ) );
 	}
@@ -217,6 +218,22 @@ class PingC_Frontend {
 		ob_start();
 		include PINGC_PLUGIN_DIR . 'templates/frontend/single-product.php';
 		return ob_get_clean();
+	}
+
+	/**
+	 * Use PingCommerce unified storefront template on product & category archives.
+	 *
+	 * @param string $template Resolved template path.
+	 * @return string
+	 */
+	public static function override_archive_template( $template ) {
+		if ( is_post_type_archive( 'pingc_product' ) || is_tax( 'pingc_category' ) ) {
+			$custom = PINGC_PLUGIN_DIR . 'templates/frontend/archive-product.php';
+			if ( file_exists( $custom ) ) {
+				return $custom;
+			}
+		}
+		return $template;
 	}
 
 	/**

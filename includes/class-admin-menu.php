@@ -417,18 +417,20 @@ class PingC_Admin_Menu {
 			$current['coupons'] = $coupons;
 		}
 
+		if ( isset( $_POST['shop_slug'] ) ) {
+			$slug                 = sanitize_title( wp_unslash( $_POST['shop_slug'] ) );
+			$current['shop_slug'] = '' !== $slug ? $slug : 'product';
+		}
+		if ( isset( $_POST['product_slug'] ) ) {
+			$pslug                   = sanitize_title( wp_unslash( $_POST['product_slug'] ) );
+			$current['product_slug'] = '' !== $pslug ? $pslug : 'product';
+		}
+
 		update_option( 'pingc_settings', $current );
 
-		if ( 'general' === $tab && ! empty( $current['store_name'] ) ) {
-			$shop_page = get_page_by_path( 'shop' );
-			if ( $shop_page instanceof WP_Post && ( has_shortcode( $shop_page->post_content, 'pingc_grid' ) || ( function_exists( 'has_block' ) && has_block( 'pingc/product-grid', $shop_page ) ) ) ) {
-				wp_update_post(
-					array(
-						'ID'         => $shop_page->ID,
-						'post_title' => $current['store_name'],
-					)
-				);
-			}
+		if ( 'general' === $tab ) {
+			PingC_CPT::register_post_type();
+			flush_rewrite_rules( false );
 		}
 
 		wp_safe_redirect(

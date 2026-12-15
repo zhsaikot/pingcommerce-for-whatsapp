@@ -1,3 +1,14 @@
+.pingc-archive-wrap {
+	max-width: 1180px;
+	margin: 28px auto 48px;
+	padding: 0 20px;
+}
+.pingc-archive-title {
+	margin: 0 0 18px;
+	font-size: 28px;
+	font-weight: 700;
+	color: var(--pc-ink, #172033);
+}
 .pingc-store {
 	--pc-green: #16a36a;
 	--pc-green-hover: #087d50;

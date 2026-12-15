@@ -73,6 +73,16 @@ $pingc_saved = isset( $_GET['updated'] ) && '1' === $_GET['updated'];
 							<option value="new" <?php selected( $settings['stock_deduction_stage'], 'new' ); ?>><?php esc_html_e( 'New Order is Placed', 'pingcommerce-for-whatsapp' ); ?></option>
 						</select>
 					</div>
+					<div class="pingc-form-row">
+						<div class="pingc-field">
+							<label for="shop_slug"><?php esc_html_e( 'Storefront Archive Slug', 'pingcommerce-for-whatsapp' ); ?></label>
+							<input type="text" id="shop_slug" name="shop_slug" value="<?php echo esc_attr( $settings['shop_slug'] ); ?>" class="pingc-input" placeholder="product" />
+						</div>
+						<div class="pingc-field">
+							<label for="product_slug"><?php esc_html_e( 'Single Product Slug', 'pingcommerce-for-whatsapp' ); ?></label>
+							<input type="text" id="product_slug" name="product_slug" value="<?php echo esc_attr( $settings['product_slug'] ); ?>" class="pingc-input" placeholder="product" />
+						</div>
+					</div>
 					<div class="pingc-field pingc-field--check">
 						<label><input type="checkbox" name="delete_data_on_uninstall" value="1" <?php checked( ! empty( $settings['delete_data_on_uninstall'] ), true ); ?> /> <?php esc_html_e( 'Remove all PingCommerce orders, products, and settings when plugin is deleted', 'pingcommerce-for-whatsapp' ); ?></label>
 					</div>

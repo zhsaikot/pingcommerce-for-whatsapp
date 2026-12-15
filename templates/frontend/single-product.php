@@ -35,8 +35,7 @@ foreach ( $pingc_gal_ids as $pingc_gid ) {
 	}
 }
 $pingc_main_img  = ! empty( $pingc_gal_urls ) ? $pingc_gal_urls[0] : '';
-$pingc_shop_page = get_page_by_path( 'shop' );
-$pingc_shop_url  = $pingc_shop_page ? get_permalink( $pingc_shop_page ) : get_post_type_archive_link( 'pingc_product' );
+$pingc_shop_url  = get_post_type_archive_link( 'pingc_product' );
 $pingc_cta_label = ! empty( $settings['card_cta_label'] ) ? $settings['card_cta_label'] : __( 'Add to Cart', 'pingcommerce-for-whatsapp' );
 
 $pingc_init_price = $pingc_active_prc;
