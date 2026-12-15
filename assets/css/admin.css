@@ -108,6 +108,8 @@
 .pingc-btn--soft:hover { background: #d4f0e1; color: var(--pc-green-hover); }
 .pingc-btn--outline { background: #ffffff; color: var(--pc-ink); border-color: var(--pc-border); }
 .pingc-btn--outline:hover { background: var(--pc-bg); color: var(--pc-ink); }
+.pingc-btn--danger { background: #fff0f0; color: #d84e55; border-color: #f3c4c7; }
+.pingc-btn--danger:hover { background: #d84e55; color: #ffffff; }
 .pingc-btn--full { width: 100%; }
 
 .pingc-toolbar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; }

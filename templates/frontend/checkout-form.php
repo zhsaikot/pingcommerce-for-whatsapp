@@ -101,6 +101,15 @@ if ( ! defined( 'ABSPATH' ) ) {
 					</div>
 
 					<div class="pingc-field">
+						<label for="pingc_coupon"><?php esc_html_e( 'Promo Code (Optional)', 'pingcommerce-for-whatsapp' ); ?></label>
+						<div style="display:flex;gap:8px;">
+							<input type="text" id="pingc_coupon" name="coupon_code" class="pingc-input" placeholder="e.g. SAVE10" style="flex:1;" />
+							<button type="button" id="pingc-apply-coupon" class="pingc-btn pingc-btn--outline" style="margin-top:0;"><?php esc_html_e( 'Apply', 'pingcommerce-for-whatsapp' ); ?></button>
+						</div>
+						<p id="pingc-coupon-msg" class="pingc-muted" hidden></p>
+					</div>
+
+					<div class="pingc-field">
 						<label for="pingc_note"><?php esc_html_e( 'Order Note (Optional)', 'pingcommerce-for-whatsapp' ); ?></label>
 						<input type="text" id="pingc_note" name="order_note" class="pingc-input" placeholder="<?php esc_attr_e( 'Any special instructions...', 'pingcommerce-for-whatsapp' ); ?>" />
 					</div>

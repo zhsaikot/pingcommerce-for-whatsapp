@@ -162,6 +162,22 @@
 		});
 	}
 
+	// Coupon Repeater in Settings
+	var addCouponBtn = document.getElementById('pingc-add-coupon');
+	var couponRows = document.getElementById('pingc-coupon-rows');
+	var couponTpl = document.getElementById('pingc-coupon-tpl');
+	if (addCouponBtn && couponRows && couponTpl) {
+		addCouponBtn.addEventListener('click', function () {
+			couponRows.appendChild(couponTpl.content.cloneNode(true));
+		});
+		couponRows.addEventListener('click', function (e) {
+			if (e.target && e.target.classList.contains('pingc-coupon-rm')) {
+				var row = e.target.closest('.pingc-var-row');
+				if (row) { row.remove(); }
+			}
+		});
+	}
+
 	if (typeof pingcAdmin === 'undefined') {
 		return;
 	}
@@ -534,6 +550,32 @@
 						}
 						closeModal();
 					}
+				});
+		});
+	}
+
+	var deleteOrderBtn = document.getElementById('pingc-modal-delete');
+	if (deleteOrderBtn) {
+		deleteOrderBtn.addEventListener('click', function () {
+			if (!currentOrderId || !window.confirm('Delete this order permanently?')) {
+				return;
+			}
+			deleteOrderBtn.disabled = true;
+			fetch(pingcAdmin.restUrl + '/orders/' + currentOrderId, {
+				method: 'DELETE',
+				headers: { 'X-WP-Nonce': pingcAdmin.nonce },
+			})
+				.then(function (r) { return r.json(); })
+				.then(function (res) {
+					deleteOrderBtn.disabled = false;
+					if (res && res.deleted) {
+						var row = document.querySelector('[data-order-row="' + currentOrderId + '"]');
+						if (row) { row.remove(); }
+						closeModal();
+					}
+				})
+				.catch(function () {
+					deleteOrderBtn.disabled = false;
 				});
 		});
 	}

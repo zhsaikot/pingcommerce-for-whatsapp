@@ -7,6 +7,7 @@
 
 	var STORAGE_KEY = 'pingc_cart_v1';
 	var cart = [];
+	var appliedCoupon = { code: '', discount: 0 };
 
 	try {
 		cart = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
@@ -56,9 +57,19 @@
 				var row = document.createElement('div');
 				row.className = 'pingc-cart-item';
 
+				var top = document.createElement('div');
+				top.className = 'pingc-cart-item__top';
+				if (item.thumb) {
+					var thumbImg = document.createElement('img');
+					thumbImg.src = item.thumb;
+					thumbImg.alt = '';
+					thumbImg.className = 'pingc-cart-thumb';
+					top.appendChild(thumbImg);
+				}
 				var title = document.createElement('strong');
 				title.textContent = item.title + (item.variation ? ' (' + item.variation + ')' : '');
-				row.appendChild(title);
+				top.appendChild(title);
+				row.appendChild(top);
 
 				var bot = document.createElement('div');
 				bot.className = 'pingc-cart-item__row';
@@ -117,7 +128,9 @@
 		var checked = document.querySelector('input[name="delivery_method"]:checked');
 		var method = checked ? checked.value : 'inside_dhaka';
 		var fee = Number((pingcStore.deliveryFees && pingcStore.deliveryFees[method]) || 0);
-		totalEl.textContent = fmt(getSubtotal() + fee);
+		var sub = getSubtotal();
+		var disc = Math.min(sub, Number(appliedCoupon.discount || 0));
+		totalEl.textContent = fmt(Math.max(0, sub + fee - disc));
 	}
 
 	// Single product gallery thumbnail switcher
@@ -201,6 +214,7 @@
 		var title = btn.getAttribute('data-title');
 		var price = Number(btn.getAttribute('data-price'));
 		var variation = btn.getAttribute('data-var') || '';
+		var thumb = btn.getAttribute('data-thumb') || '';
 		var qty = singleQtyInput ? Math.max(1, parseInt(singleQtyInput.value || '1', 10)) : 1;
 
 		var existing = cart.find(function (i) {
@@ -208,12 +222,14 @@
 		});
 		if (existing) {
 			existing.qty += qty;
+			if (thumb && !existing.thumb) { existing.thumb = thumb; }
 		} else {
 			cart.push({
 				product_id: pid,
 				title: title,
 				variation: variation,
 				price: price,
+				thumb: thumb,
 				qty: qty,
 			});
 		}
@@ -272,6 +288,7 @@
 
 			var pid = parseInt(btn.getAttribute('data-id'), 10);
 			var title = btn.getAttribute('data-title');
+			var thumb = btn.getAttribute('data-thumb') || '';
 
 			var existing = cart.find(function (i) {
 				return i.product_id === pid && i.variation === variation;
@@ -279,12 +296,14 @@
 
 			if (existing) {
 				existing.qty += 1;
+				if (thumb && !existing.thumb) { existing.thumb = thumb; }
 			} else {
 				cart.push({
 					product_id: pid,
 					title: title,
 					variation: variation,
 					price: price,
+					thumb: thumb,
 					qty: 1,
 				});
 			}
@@ -371,6 +390,44 @@
 		});
 	});
 
+	// Coupon apply
+	var couponBtn = document.getElementById('pingc-apply-coupon');
+	var couponInput = document.getElementById('pingc_coupon');
+	var couponMsg = document.getElementById('pingc-coupon-msg');
+	if (couponBtn && couponInput) {
+		couponBtn.addEventListener('click', function () {
+			var code = couponInput.value.trim();
+			if (!code) {
+				appliedCoupon = { code: '', discount: 0 };
+				if (couponMsg) { couponMsg.setAttribute('hidden', 'hidden'); }
+				updateCheckoutTotal();
+				return;
+			}
+			fetch(pingcStore.restUrl + '/coupon-check', {
+				method: 'POST',
+				headers: { 'Content-Type': 'application/json' },
+				body: JSON.stringify({ code: code, subtotal: getSubtotal() }),
+			})
+				.then(function (r) { return r.json(); })
+				.then(function (res) {
+					if (res && res.valid) {
+						appliedCoupon = { code: res.code, discount: Number(res.discount || 0) };
+						if (couponMsg) {
+							couponMsg.textContent = 'Coupon ' + res.code + ' applied: -' + res.discount_fmt;
+							couponMsg.removeAttribute('hidden');
+						}
+					} else {
+						appliedCoupon = { code: '', discount: 0 };
+						if (couponMsg) {
+							couponMsg.textContent = 'Invalid or expired promo code.';
+							couponMsg.removeAttribute('hidden');
+						}
+					}
+					updateCheckoutTotal();
+				});
+		});
+	}
+
 	// Checkout submit
 	var form = document.getElementById('pingc-checkout-form');
 	if (form) {
@@ -391,6 +448,7 @@
 				payment_method: fd.get('payment_method'),
 				trxid: fd.get('trxid'),
 				order_note: fd.get('order_note'),
+				coupon_code: appliedCoupon.code || fd.get('coupon_code') || '',
 				pingc_hp_website: fd.get('pingc_hp_website'),
 				items: cart.map(function (i) {
 					return { product_id: i.product_id, variation: i.variation, qty: i.qty };

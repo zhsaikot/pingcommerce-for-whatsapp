@@ -176,7 +176,8 @@ if ( ! empty( $pingc_vars ) && is_array( $pingc_vars ) ) {
 							data-id="<?php echo esc_attr( (string) $product_id ); ?>"
 							data-title="<?php echo esc_attr( get_the_title( $product_id ) ); ?>"
 							data-price="<?php echo esc_attr( (string) $pingc_init_price ); ?>"
-							data-var="<?php echo esc_attr( $pingc_init_var ); ?>">
+							data-var="<?php echo esc_attr( $pingc_init_var ); ?>"
+							data-thumb="<?php echo esc_url( $pingc_main_img ); ?>">
 							<?php echo esc_html( $pingc_cta_label ); ?>
 						</button>
 						<button type="button"
@@ -184,7 +185,8 @@ if ( ! empty( $pingc_vars ) && is_array( $pingc_vars ) ) {
 							data-id="<?php echo esc_attr( (string) $product_id ); ?>"
 							data-title="<?php echo esc_attr( get_the_title( $product_id ) ); ?>"
 							data-price="<?php echo esc_attr( (string) $pingc_init_price ); ?>"
-							data-var="<?php echo esc_attr( $pingc_init_var ); ?>">
+							data-var="<?php echo esc_attr( $pingc_init_var ); ?>"
+							data-thumb="<?php echo esc_url( $pingc_main_img ); ?>">
 							<?php esc_html_e( 'Buy Now on WhatsApp', 'pingcommerce-for-whatsapp' ); ?>
 						</button>
 					<?php else : ?>

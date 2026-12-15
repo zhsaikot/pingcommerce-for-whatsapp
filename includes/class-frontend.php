@@ -30,6 +30,7 @@ class PingC_Frontend {
 		add_shortcode( 'pingc_grid', array( __CLASS__, 'render_shortcode' ) );
 		add_action( 'init', array( __CLASS__, 'register_block' ) );
 		add_filter( 'the_content', array( __CLASS__, 'filter_single_product_content' ) );
+		add_filter( 'post_thumbnail_html', array( __CLASS__, 'hide_theme_single_thumbnail' ), 10, 2 );
 		add_action( 'wp_enqueue_scripts', array( __CLASS__, 'maybe_enqueue_assets' ) );
 		add_action( 'wp_footer', array( __CLASS__, 'render_footer_overlays' ) );
 	}
@@ -219,6 +220,20 @@ class PingC_Frontend {
 	}
 
 	/**
+	 * Prevent the active theme from rendering a duplicate featured image above our gallery.
+	 *
+	 * @param string $html    Thumbnail HTML.
+	 * @param int    $post_id Post ID.
+	 * @return string
+	 */
+	public static function hide_theme_single_thumbnail( $html, $post_id ) {
+		if ( is_singular( 'pingc_product' ) && get_the_ID() === (int) $post_id && in_the_loop() && is_main_query() ) {
+			return '';
+		}
+		return $html;
+	}
+
+	/**
 	 * Render Cart Drawer, Checkout Modal, and Floating WhatsApp Button in footer.
 	 *
 	 * @return void
@@ -239,6 +254,7 @@ class PingC_Frontend {
 			?>
 			<div class="pingc-store">
 				<a href="<?php echo esc_url( $wa_link ); ?>" target="_blank" rel="noopener" class="pingc-float-wa" aria-label="<?php echo esc_attr( $settings['floating_wa_label'] ); ?>">
+					<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12.04 2C6.58 2 2.13 6.45 2.13 11.91c0 1.75.46 3.45 1.32 4.95L2.05 22l5.25-1.38c1.45.79 3.08 1.21 4.74 1.21 5.46 0 9.91-4.45 9.91-9.91S17.5 2 12.04 2Zm5.8 14.08c-.24.68-1.41 1.3-1.95 1.38-.5.08-1.13.11-1.82-.11-.42-.13-.96-.31-1.65-.61-2.91-1.26-4.81-4.2-4.96-4.4-.14-.19-1.18-1.57-1.18-3 0-1.43.75-2.13 1.02-2.42.27-.29.59-.36.79-.36h.57c.18 0 .43-.07.67.51.24.59.84 2.04.91 2.19.07.15.12.33.02.52-.1.19-.15.31-.29.48-.15.17-.31.38-.44.51-.15.15-.3.31-.13.6.17.29.75 1.24 1.61 2.01 1.11.99 2.04 1.3 2.33 1.44.29.15.46.12.63-.07.17-.19.73-.85.92-1.14.19-.29.39-.24.65-.15.27.1 1.7.8 1.99.95.29.15.48.22.55.34.07.12.07.7-.17 1.38Z"/></svg>
 					<span><?php echo esc_html( $settings['floating_wa_label'] ); ?></span>
 				</a>
 			</div>

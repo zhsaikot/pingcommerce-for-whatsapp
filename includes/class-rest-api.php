@@ -43,9 +43,26 @@ class PingC_REST_API {
 			'pingc/v1',
 			'/orders/(?P<id>\d+)',
 			array(
-				'methods'             => WP_REST_Server::READABLE,
-				'callback'            => array( __CLASS__, 'get_order' ),
-				'permission_callback' => array( __CLASS__, 'admin_permission' ),
+				array(
+					'methods'             => WP_REST_Server::READABLE,
+					'callback'            => array( __CLASS__, 'get_order' ),
+					'permission_callback' => array( __CLASS__, 'admin_permission' ),
+				),
+				array(
+					'methods'             => WP_REST_Server::DELETABLE,
+					'callback'            => array( __CLASS__, 'delete_order' ),
+					'permission_callback' => array( __CLASS__, 'admin_permission' ),
+				),
+			)
+		);
+
+		register_rest_route(
+			'pingc/v1',
+			'/coupon-check',
+			array(
+				'methods'             => WP_REST_Server::CREATABLE,
+				'callback'            => array( __CLASS__, 'check_coupon' ),
+				'permission_callback' => '__return_true',
 			)
 		);
 
@@ -149,6 +166,7 @@ class PingC_REST_API {
 				'payment_method'  => $payment_method,
 				'trxid'           => $trxid,
 				'order_note'      => isset( $params['order_note'] ) ? sanitize_textarea_field( $params['order_note'] ) : '',
+				'coupon_code'     => isset( $params['coupon_code'] ) ? sanitize_text_field( $params['coupon_code'] ) : '',
 				'items'           => isset( $params['items'] ) && is_array( $params['items'] ) ? $params['items'] : array(),
 			)
 		);
@@ -215,6 +233,42 @@ class PingC_REST_API {
 			array(
 				'success' => true,
 				'status'  => $status,
+			)
+		);
+	}
+
+	/**
+	 * Delete an order from WP Admin.
+	 *
+	 * @param WP_REST_Request $request Request object.
+	 * @return WP_REST_Response|WP_Error
+	 */
+	public static function delete_order( $request ) {
+		$order_id = absint( $request['id'] );
+		if ( ! PingC_Order_Manager::delete_order( $order_id ) ) {
+			return new WP_Error( 'delete_failed', __( 'Could not delete order.', 'pingcommerce-for-whatsapp' ), array( 'status' => 404 ) );
+		}
+		return rest_ensure_response( array( 'deleted' => true ) );
+	}
+
+	/**
+	 * Validate a promo coupon code against a subtotal.
+	 *
+	 * @param WP_REST_Request $request Request object.
+	 * @return WP_REST_Response
+	 */
+	public static function check_coupon( $request ) {
+		$params   = $request->get_json_params();
+		$code     = isset( $params['code'] ) ? sanitize_text_field( $params['code'] ) : '';
+		$subtotal = isset( $params['subtotal'] ) ? max( 0.0, floatval( $params['subtotal'] ) ) : 0.0;
+		$res      = PingC_Order_Manager::resolve_coupon_discount( $code, $subtotal );
+
+		return rest_ensure_response(
+			array(
+				'valid'        => $res['discount'] > 0,
+				'code'         => $res['code'],
+				'discount'     => $res['discount'],
+				'discount_fmt' => pingc_format_price( $res['discount'] ),
 			)
 		);
 	}

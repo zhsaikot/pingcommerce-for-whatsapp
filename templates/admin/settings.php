@@ -16,6 +16,7 @@ $pingc_tabs = array(
 	'whatsapp'   => __( 'WhatsApp', 'pingcommerce-for-whatsapp' ),
 	'delivery'   => __( 'Delivery', 'pingcommerce-for-whatsapp' ),
 	'payments'   => __( 'Payments', 'pingcommerce-for-whatsapp' ),
+	'coupons'    => __( 'Coupons', 'pingcommerce-for-whatsapp' ),
 	'shop_hours' => __( 'Shop Hours', 'pingcommerce-for-whatsapp' ),
 	'appearance' => __( 'Appearance', 'pingcommerce-for-whatsapp' ),
 	'demo_data'  => __( 'Demo Data', 'pingcommerce-for-whatsapp' ),
@@ -71,6 +72,9 @@ $pingc_saved = isset( $_GET['updated'] ) && '1' === $_GET['updated'];
 							<option value="confirmed" <?php selected( $settings['stock_deduction_stage'], 'confirmed' ); ?>><?php esc_html_e( 'Order is Confirmed (Recommended)', 'pingcommerce-for-whatsapp' ); ?></option>
 							<option value="new" <?php selected( $settings['stock_deduction_stage'], 'new' ); ?>><?php esc_html_e( 'New Order is Placed', 'pingcommerce-for-whatsapp' ); ?></option>
 						</select>
+					</div>
+					<div class="pingc-field pingc-field--check">
+						<label><input type="checkbox" name="delete_data_on_uninstall" value="1" <?php checked( ! empty( $settings['delete_data_on_uninstall'] ), true ); ?> /> <?php esc_html_e( 'Remove all PingCommerce orders, products, and settings when plugin is deleted', 'pingcommerce-for-whatsapp' ); ?></label>
 					</div>
 
 				<?php elseif ( 'whatsapp' === $sub_tab ) : ?>
@@ -135,6 +139,37 @@ $pingc_saved = isset( $_GET['updated'] ) && '1' === $_GET['updated'];
 						<label for="bank_instructions"><?php esc_html_e( 'Bank Transfer Instructions', 'pingcommerce-for-whatsapp' ); ?></label>
 						<textarea id="bank_instructions" name="bank_instructions" rows="3" class="pingc-input"><?php echo esc_textarea( $settings['bank_instructions'] ); ?></textarea>
 					</div>
+
+				<?php elseif ( 'coupons' === $sub_tab ) : ?>
+					<h2 class="pingc-card__title"><?php esc_html_e( 'Promo & Discount Coupons', 'pingcommerce-for-whatsapp' ); ?></h2>
+					<?php $pingc_coupons = isset( $settings['coupons'] ) && is_array( $settings['coupons'] ) ? $settings['coupons'] : array(); ?>
+					<div id="pingc-coupon-rows" class="pingc-var-rows">
+						<?php foreach ( $pingc_coupons as $pingc_c ) : ?>
+							<div class="pingc-var-row">
+								<input type="text" name="pingc_coupon_code[]" value="<?php echo esc_attr( $pingc_c['code'] ); ?>" class="pingc-input pingc-var-label" placeholder="SAVE10" />
+								<select name="pingc_coupon_type[]" class="pingc-input pingc-var-type">
+									<option value="percent" <?php selected( $pingc_c['type'], 'percent' ); ?>><?php esc_html_e( 'Percent (%)', 'pingcommerce-for-whatsapp' ); ?></option>
+									<option value="fixed" <?php selected( $pingc_c['type'], 'fixed' ); ?>><?php esc_html_e( 'Fixed Amount', 'pingcommerce-for-whatsapp' ); ?></option>
+								</select>
+								<input type="number" step="0.01" min="0" name="pingc_coupon_amount[]" value="<?php echo esc_attr( (string) $pingc_c['amount'] ); ?>" class="pingc-input pingc-var-price" placeholder="10" />
+								<button type="button" class="pingc-var-remove pingc-coupon-rm" aria-label="<?php esc_attr_e( 'Remove coupon', 'pingcommerce-for-whatsapp' ); ?>">&times;</button>
+							</div>
+						<?php endforeach; ?>
+					</div>
+					<div>
+						<button type="button" id="pingc-add-coupon" class="pingc-btn pingc-btn--outline"><?php esc_html_e( '+ Add Coupon', 'pingcommerce-for-whatsapp' ); ?></button>
+					</div>
+					<template id="pingc-coupon-tpl">
+						<div class="pingc-var-row">
+							<input type="text" name="pingc_coupon_code[]" value="" class="pingc-input pingc-var-label" placeholder="SAVE10" />
+							<select name="pingc_coupon_type[]" class="pingc-input pingc-var-type">
+								<option value="percent"><?php esc_html_e( 'Percent (%)', 'pingcommerce-for-whatsapp' ); ?></option>
+								<option value="fixed"><?php esc_html_e( 'Fixed Amount', 'pingcommerce-for-whatsapp' ); ?></option>
+							</select>
+							<input type="number" step="0.01" min="0" name="pingc_coupon_amount[]" value="" class="pingc-input pingc-var-price" placeholder="10" />
+							<button type="button" class="pingc-var-remove pingc-coupon-rm" aria-label="<?php esc_attr_e( 'Remove coupon', 'pingcommerce-for-whatsapp' ); ?>">&times;</button>
+						</div>
+					</template>
 
 				<?php elseif ( 'shop_hours' === $sub_tab ) : ?>
 					<h2 class="pingc-card__title"><?php esc_html_e( 'Shop Open / Close Hours', 'pingcommerce-for-whatsapp' ); ?></h2>

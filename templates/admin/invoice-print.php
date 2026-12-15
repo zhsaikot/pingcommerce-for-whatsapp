@@ -78,6 +78,9 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 		<div class="pingc-invoice__totals">
 			<p><?php esc_html_e( 'Subtotal:', 'pingcommerce-for-whatsapp' ); ?> <strong><?php echo esc_html( pingc_format_price( $order['subtotal'] ) ); ?></strong></p>
+			<?php if ( (float) $order['discount'] > 0 ) : ?>
+				<p><?php esc_html_e( 'Discount:', 'pingcommerce-for-whatsapp' ); ?> <strong>-<?php echo esc_html( pingc_format_price( $order['discount'] ) ); ?></strong></p>
+			<?php endif; ?>
 			<p><?php esc_html_e( 'Delivery:', 'pingcommerce-for-whatsapp' ); ?> <strong><?php echo esc_html( pingc_format_price( $order['delivery_fee'] ) ); ?></strong></p>
 			<p class="pingc-invoice__grand"><?php esc_html_e( 'Total:', 'pingcommerce-for-whatsapp' ); ?> <strong><?php echo esc_html( pingc_format_price( $order['total'] ) ); ?></strong></p>
 		</div>

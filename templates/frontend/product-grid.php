@@ -105,7 +105,8 @@ if ( ! defined( 'ABSPATH' ) ) {
 								class="pingc-btn pingc-btn--primary pingc-add-to-cart"
 								data-id="<?php echo esc_attr( (string) $pingc_pid ); ?>"
 								data-title="<?php echo esc_attr( $pingc_p->post_title ); ?>"
-								data-price="<?php echo esc_attr( (string) $pingc_active_prc ); ?>">
+								data-price="<?php echo esc_attr( (string) $pingc_active_prc ); ?>"
+								data-thumb="<?php echo esc_url( $pingc_thumb ? $pingc_thumb : '' ); ?>">
 								<?php echo esc_html( $pingc_cta_label ); ?>
 							</button>
 						<?php else : ?>

@@ -381,6 +381,7 @@ class PingC_Admin_Menu {
 		}
 
 		$checkbox_map = array(
+			'general'    => array( 'delete_data_on_uninstall' ),
 			'whatsapp'   => array( 'floating_wa_enabled' ),
 			'payments'   => array( 'cod_enabled', 'bkash_enabled', 'nagad_enabled', 'bank_enabled' ),
 			'shop_hours' => array( 'shop_hours_enabled' ),
@@ -390,6 +391,30 @@ class PingC_Admin_Menu {
 			foreach ( $checkbox_map[ $tab ] as $cb ) {
 				$current[ $cb ] = isset( $_POST[ $cb ] ) ? 1 : 0;
 			}
+		}
+
+		if ( 'coupons' === $tab ) {
+			// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
+			$c_codes   = isset( $_POST['pingc_coupon_code'] ) && is_array( $_POST['pingc_coupon_code'] ) ? wp_unslash( $_POST['pingc_coupon_code'] ) : array();
+			// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
+			$c_types   = isset( $_POST['pingc_coupon_type'] ) && is_array( $_POST['pingc_coupon_type'] ) ? wp_unslash( $_POST['pingc_coupon_type'] ) : array();
+			// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
+			$c_amounts = isset( $_POST['pingc_coupon_amount'] ) && is_array( $_POST['pingc_coupon_amount'] ) ? wp_unslash( $_POST['pingc_coupon_amount'] ) : array();
+			$coupons   = array();
+			foreach ( $c_codes as $idx => $raw_code ) {
+				$code = strtoupper( sanitize_text_field( (string) $raw_code ) );
+				if ( '' === trim( $code ) ) {
+					continue;
+				}
+				$type      = ( isset( $c_types[ $idx ] ) && 'percent' === $c_types[ $idx ] ) ? 'percent' : 'fixed';
+				$amt       = isset( $c_amounts[ $idx ] ) ? max( 0.0, floatval( $c_amounts[ $idx ] ) ) : 0.0;
+				$coupons[] = array(
+					'code'   => $code,
+					'type'   => $type,
+					'amount' => $amt,
+				);
+			}
+			$current['coupons'] = $coupons;
 		}
 
 		update_option( 'pingc_settings', $current );

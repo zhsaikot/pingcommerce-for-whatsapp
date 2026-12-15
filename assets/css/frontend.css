@@ -478,7 +478,9 @@
 .pingc-drawer__foot { border-bottom: 0; border-top: 1px solid var(--pc-border); flex-direction: column; gap: 12px; align-items: stretch; }
 .pingc-drawer__subtotal { display: flex; justify-content: space-between; font-size: 16px; }
 .pingc-drawer__body { flex: 1; overflow-y: auto; padding: 16px 20px; display: flex; flex-direction: column; gap: 12px; }
-.pingc-cart-item { background: var(--pc-bg); border-radius: 10px; padding: 12px; display: flex; flex-direction: column; gap: 6px; }
+.pingc-cart-item { background: var(--pc-bg); border-radius: 10px; padding: 12px; display: flex; flex-direction: column; gap: 8px; }
+.pingc-cart-item__top { display: flex; align-items: center; gap: 10px; }
+.pingc-cart-thumb { width: 42px; height: 42px; aspect-ratio: 1 / 1; border-radius: 8px; object-fit: cover; border: 1px solid var(--pc-border); flex-shrink: 0; }
 .pingc-cart-item__row { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
 .pingc-qty-ctrl { display: inline-flex; align-items: center; gap: 8px; background: #ffffff; border: 1px solid var(--pc-border); border-radius: 6px; padding: 2px 6px; }
 .pingc-qty-ctrl button { background: none; border: 0; font-size: 16px; cursor: pointer; padding: 0 4px; color: var(--pc-ink); }
@@ -528,6 +530,9 @@
 	right: 20px;
 	bottom: 20px;
 	z-index: 99980;
+	display: inline-flex;
+	align-items: center;
+	gap: 8px;
 	background: #25d366;
 	color: #ffffff;
 	padding: 12px 18px;

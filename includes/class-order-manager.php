@@ -148,6 +148,47 @@ class PingC_Order_Manager {
 	}
 
 	/**
+	 * Resolve server-side coupon discount for a given code and subtotal.
+	 *
+	 * @param string $code     Promo code.
+	 * @param float  $subtotal Cart subtotal.
+	 * @return array{discount:float,code:string,label:string}
+	 */
+	public static function resolve_coupon_discount( $code, $subtotal ) {
+		$clean = strtoupper( sanitize_text_field( (string) $code ) );
+		if ( '' === $clean || $subtotal <= 0 ) {
+			return array(
+				'discount' => 0.0,
+				'code'     => '',
+				'label'    => '',
+			);
+		}
+		$settings = pingc_get_settings();
+		$coupons  = isset( $settings['coupons'] ) && is_array( $settings['coupons'] ) ? $settings['coupons'] : array();
+		foreach ( $coupons as $c ) {
+			if ( empty( $c['code'] ) ) {
+				continue;
+			}
+			if ( strtoupper( (string) $c['code'] ) === $clean ) {
+				$amt  = isset( $c['amount'] ) ? max( 0.0, (float) $c['amount'] ) : 0.0;
+				$type = isset( $c['type'] ) ? $c['type'] : 'fixed';
+				$disc = ( 'percent' === $type ) ? round( $subtotal * ( min( 100.0, $amt ) / 100.0 ), 2 ) : $amt;
+				$disc = min( $subtotal, $disc );
+				return array(
+					'discount' => $disc,
+					'code'     => $clean,
+					'label'    => ( 'percent' === $type ) ? ( $amt . '%' ) : pingc_format_price( $amt ),
+				);
+			}
+		}
+		return array(
+			'discount' => 0.0,
+			'code'     => '',
+			'label'    => '',
+		);
+	}
+
+	/**
 	 * Create a new order with server-calculated totals.
 	 *
 	 * @param array $data Sanitized request data.
@@ -196,7 +237,8 @@ class PingC_Order_Manager {
 
 		$delivery_method = isset( $data['delivery_method'] ) ? sanitize_key( $data['delivery_method'] ) : 'inside_dhaka';
 		$delivery_fee    = self::resolve_delivery_fee( $delivery_method );
-		$discount        = 0.0;
+		$coupon_res      = self::resolve_coupon_discount( isset( $data['coupon_code'] ) ? $data['coupon_code'] : '', $subtotal );
+		$discount        = $coupon_res['discount'];
 		$total           = max( 0.0, round( $subtotal + $delivery_fee - $discount, 2 ) );
 
 		$orders_table = $wpdb->prefix . 'pingc_orders';
@@ -437,6 +479,26 @@ class PingC_Order_Manager {
 	}
 
 	/**
+	 * Permanently delete an order and its line items.
+	 *
+	 * @param int $order_id Order ID.
+	 * @return bool
+	 */
+	public static function delete_order( $order_id ) {
+		global $wpdb;
+
+		$oid          = absint( $order_id );
+		$orders_table = $wpdb->prefix . 'pingc_orders';
+		$items_table  = $wpdb->prefix . 'pingc_order_items';
+
+		$wpdb->delete( $items_table, array( 'order_id' => $oid ), array( '%d' ) );
+		$deleted = $wpdb->delete( $orders_table, array( 'id' => $oid ), array( '%d' ) );
+		delete_option( 'pingc_stock_deducted_' . $oid );
+
+		return false !== $deleted && $deleted > 0;
+	}
+
+	/**
 	 * Get KPI summary and 7-day chart stats.
 	 *
 	 * @return array
@@ -547,6 +609,9 @@ class PingC_Order_Manager {
 
 		$lines[] = '';
 		$lines[] = __( 'Subtotal:', 'pingcommerce-for-whatsapp' ) . ' ' . pingc_format_price( $order['subtotal'] );
+		if ( (float) $order['discount'] > 0 ) {
+			$lines[] = __( 'Discount:', 'pingcommerce-for-whatsapp' ) . ' -' . pingc_format_price( $order['discount'] );
+		}
 		$lines[] = __( 'Delivery:', 'pingcommerce-for-whatsapp' ) . ' ' . self::get_delivery_label( $order['delivery_method'] ) . ' (' . pingc_format_price( $order['delivery_fee'] ) . ')';
 		$lines[] = '*' . __( 'Total:', 'pingcommerce-for-whatsapp' ) . ' ' . pingc_format_price( $order['total'] ) . '*';
 		$lines[] = '';

@@ -123,9 +123,11 @@ class PingC_Activator {
 			'card_radius'           => '14',
 			'card_image_ratio'      => '4/3',
 			'card_cta_label'        => 'Add to Cart',
-			'card_show_category'    => 1,
-			'card_show_stock'       => 1,
-			'card_show_excerpt'     => 0,
+			'card_show_category'       => 1,
+			'card_show_stock'          => 1,
+			'card_show_excerpt'        => 0,
+			'coupons'                  => array(),
+			'delete_data_on_uninstall' => 0,
 		);
 	}
 

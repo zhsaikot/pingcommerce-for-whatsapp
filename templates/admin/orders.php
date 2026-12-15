@@ -155,6 +155,7 @@ include PINGC_PLUGIN_DIR . 'templates/admin/layout-header.php';
 				<button type="button" id="pingc-modal-save-status" class="pingc-btn pingc-btn--outline"><?php esc_html_e( 'Update Status', 'pingcommerce-for-whatsapp' ); ?></button>
 				<a id="pingc-modal-wa-reply" href="#" target="_blank" rel="noopener" class="pingc-btn pingc-btn--primary"><?php esc_html_e( 'Reply on WhatsApp', 'pingcommerce-for-whatsapp' ); ?></a>
 				<a id="pingc-modal-print" href="#" target="_blank" rel="noopener" class="pingc-btn pingc-btn--soft"><?php esc_html_e( 'Print Invoice', 'pingcommerce-for-whatsapp' ); ?></a>
+				<button type="button" id="pingc-modal-delete" class="pingc-btn pingc-btn--danger"><?php esc_html_e( 'Delete', 'pingcommerce-for-whatsapp' ); ?></button>
 			</div>
 		</div>
 	</div>
