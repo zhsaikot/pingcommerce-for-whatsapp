@@ -125,12 +125,84 @@
 		if (!totalEl) {
 			return;
 		}
+
+		var itemsWrap = document.getElementById('pingc-checkout-items');
+		if (itemsWrap) {
+			itemsWrap.textContent = '';
+			cart.forEach(function (item) {
+				var row = document.createElement('div');
+				row.className = 'pingc-summary-item';
+
+				var left = document.createElement('div');
+				left.className = 'pingc-summary-item__left';
+				if (item.thumb) {
+					var im = document.createElement('img');
+					im.src = item.thumb;
+					im.alt = '';
+					im.className = 'pingc-summary-item__thumb';
+					left.appendChild(im);
+				}
+				var txt = document.createElement('div');
+				txt.className = 'pingc-summary-item__meta';
+				var nameEl = document.createElement('span');
+				nameEl.className = 'pingc-summary-item__name';
+				nameEl.textContent = item.title + (item.variation ? ' (' + item.variation + ')' : '');
+				var qtyEl = document.createElement('small');
+				qtyEl.textContent = item.qty + ' × ' + fmt(item.price);
+				txt.appendChild(nameEl);
+				txt.appendChild(qtyEl);
+				left.appendChild(txt);
+
+				var priceEl = document.createElement('strong');
+				priceEl.textContent = fmt(Number(item.price) * Number(item.qty));
+
+				row.appendChild(left);
+				row.appendChild(priceEl);
+				itemsWrap.appendChild(row);
+			});
+		}
+
 		var checked = document.querySelector('input[name="delivery_method"]:checked');
 		var method = checked ? checked.value : 'inside_dhaka';
 		var fee = Number((pingcStore.deliveryFees && pingcStore.deliveryFees[method]) || 0);
 		var sub = getSubtotal();
 		var disc = Math.min(sub, Number(appliedCoupon.discount || 0));
-		totalEl.textContent = fmt(Math.max(0, sub + fee - disc));
+		var payable = Math.max(0, sub + fee - disc);
+
+		var subEl = document.getElementById('pingc-checkout-subtotal');
+		var delEl = document.getElementById('pingc-checkout-delivery');
+		var delLbl = document.getElementById('pingc-checkout-delivery-label');
+		var discRow = document.getElementById('pingc-checkout-discount-row');
+		var discLbl = document.getElementById('pingc-checkout-discount-label');
+		var discEl = document.getElementById('pingc-checkout-discount');
+		var savedEl = document.getElementById('pingc-checkout-saved');
+
+		if (subEl) { subEl.textContent = fmt(sub); }
+		if (delEl) { delEl.textContent = fee > 0 ? '+' + fmt(fee) : fmt(0); }
+		if (delLbl) {
+			var labels = { inside_dhaka: 'Delivery (Inside Dhaka)', outside_dhaka: 'Delivery (Outside Dhaka)', pickup: 'Delivery (Store Pickup)' };
+			delLbl.textContent = labels[method] || 'Delivery Charge';
+		}
+		if (discRow && discEl) {
+			if (disc > 0) {
+				if (discLbl && appliedCoupon.code) {
+					discLbl.textContent = 'Coupon (' + appliedCoupon.code + ')';
+				}
+				discEl.textContent = '-' + fmt(disc);
+				discRow.removeAttribute('hidden');
+			} else {
+				discRow.setAttribute('hidden', 'hidden');
+			}
+		}
+		if (savedEl) {
+			if (disc > 0) {
+				savedEl.textContent = 'You saved ' + fmt(disc) + '!';
+				savedEl.removeAttribute('hidden');
+			} else {
+				savedEl.setAttribute('hidden', 'hidden');
+			}
+		}
+		totalEl.textContent = fmt(payable);
 	}
 
 	// Single product gallery thumbnail switcher

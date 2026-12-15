@@ -114,9 +114,30 @@ if ( ! defined( 'ABSPATH' ) ) {
 						<input type="text" id="pingc_note" name="order_note" class="pingc-input" placeholder="<?php esc_attr_e( 'Any special instructions...', 'pingcommerce-for-whatsapp' ); ?>" />
 					</div>
 
-					<div class="pingc-checkout-summary">
-						<span><?php esc_html_e( 'Estimated Total:', 'pingcommerce-for-whatsapp' ); ?></span>
-						<strong id="pingc-checkout-total">0</strong>
+					<div class="pingc-summary-box" id="pingc-checkout-summary-box">
+						<div class="pingc-summary-box__title"><?php esc_html_e( 'Order Summary', 'pingcommerce-for-whatsapp' ); ?></div>
+						<div id="pingc-checkout-items" class="pingc-summary-items"></div>
+						<div class="pingc-summary-rows">
+							<div class="pingc-summary-row">
+								<span><?php esc_html_e( 'Items Subtotal', 'pingcommerce-for-whatsapp' ); ?></span>
+								<strong id="pingc-checkout-subtotal">0</strong>
+							</div>
+							<div class="pingc-summary-row">
+								<span id="pingc-checkout-delivery-label"><?php esc_html_e( 'Delivery Charge', 'pingcommerce-for-whatsapp' ); ?></span>
+								<strong id="pingc-checkout-delivery">0</strong>
+							</div>
+							<div class="pingc-summary-row is-discount" id="pingc-checkout-discount-row" hidden>
+								<span id="pingc-checkout-discount-label"><?php esc_html_e( 'Coupon Discount', 'pingcommerce-for-whatsapp' ); ?></span>
+								<strong id="pingc-checkout-discount">-0</strong>
+							</div>
+						</div>
+						<div class="pingc-checkout-summary">
+							<div>
+								<span><?php esc_html_e( 'Total Payable', 'pingcommerce-for-whatsapp' ); ?></span>
+								<div id="pingc-checkout-saved" class="pingc-saved-pill" hidden></div>
+							</div>
+							<strong id="pingc-checkout-total" class="pingc-checkout-total-amt">0</strong>
+						</div>
 					</div>
 
 					<p id="pingc-checkout-error" class="pingc-error" hidden></p>

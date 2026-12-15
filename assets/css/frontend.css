@@ -497,7 +497,19 @@
 	box-shadow: 0 20px 50px rgba(0, 0, 0, 0.2);
 }
 .pingc-modal__body { padding: 20px; }
-.pingc-modal__close { background: none; border: 0; font-size: 24px; cursor: pointer; color: var(--pc-muted); }
+.pingc-store button.pingc-modal__close[type="button"] {
+	background: none;
+	border: 0;
+	padding: 4px 8px;
+	font-size: 24px;
+	line-height: 1;
+	cursor: pointer;
+	color: var(--pc-muted);
+}
+.pingc-store button.pingc-modal__close[type="button"]:hover {
+	color: var(--pc-ink);
+	background: var(--pc-bg);
+}
 
 .pingc-form { display: flex; flex-direction: column; gap: 12px; }
 .pingc-form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
@@ -517,7 +529,85 @@
 	background: #ffffff;
 }
 .pingc-pay-info { background: var(--pc-green-soft); padding: 12px; border-radius: 10px; font-size: 13px; }
-.pingc-checkout-summary { display: flex; justify-content: space-between; font-size: 16px; padding: 10px 0; border-top: 1px solid var(--pc-border); }
+.pingc-summary-box {
+	background: var(--pc-bg);
+	border: 1px solid var(--pc-border);
+	border-radius: 12px;
+	padding: 14px 16px;
+	display: flex;
+	flex-direction: column;
+	gap: 10px;
+}
+.pingc-summary-box__title {
+	font-size: 13px;
+	font-weight: 700;
+	text-transform: uppercase;
+	letter-spacing: 0.04em;
+	color: var(--pc-ink);
+}
+.pingc-summary-items {
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+	border-bottom: 1px solid var(--pc-border);
+	padding-bottom: 10px;
+}
+.pingc-summary-item {
+	display: flex;
+	justify-content: space-between;
+	align-items: center;
+	gap: 10px;
+	font-size: 13px;
+}
+.pingc-summary-item__left { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.pingc-summary-item__thumb {
+	width: 34px;
+	height: 34px;
+	border-radius: 6px;
+	object-fit: cover;
+	border: 1px solid var(--pc-border);
+	flex-shrink: 0;
+}
+.pingc-summary-item__meta { display: flex; flex-direction: column; min-width: 0; }
+.pingc-summary-item__name { font-weight: 600; color: var(--pc-ink); line-height: 1.25; }
+.pingc-summary-item__meta small { font-size: 11.5px; color: var(--pc-muted); }
+.pingc-summary-rows {
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+	font-size: 13px;
+}
+.pingc-summary-row {
+	display: flex;
+	justify-content: space-between;
+	align-items: center;
+	color: var(--pc-muted);
+}
+.pingc-summary-row strong { color: var(--pc-ink); }
+.pingc-summary-row.is-discount[hidden] { display: none; }
+.pingc-summary-row.is-discount,
+.pingc-summary-row.is-discount strong { color: var(--pc-green-hover); }
+.pingc-checkout-summary {
+	display: flex;
+	justify-content: space-between;
+	align-items: center;
+	padding-top: 10px;
+	border-top: 1px solid var(--pc-border);
+	font-size: 15px;
+	font-weight: 700;
+}
+.pingc-checkout-total-amt { font-size: 20px; color: var(--pc-green); }
+.pingc-saved-pill[hidden] { display: none; }
+.pingc-saved-pill {
+	display: inline-block;
+	margin-top: 4px;
+	padding: 2px 8px;
+	border-radius: 999px;
+	background: var(--pc-green-soft);
+	color: var(--pc-green-hover);
+	font-size: 11.5px;
+	font-weight: 700;
+}
 .pingc-error { color: #d84e55; font-size: 13px; font-weight: 600; margin: 0; }
 .pingc-muted { color: var(--pc-muted); font-size: 13px; margin: 4px 0 0; }
 
