@@ -189,6 +189,7 @@ class PingC_REST_API {
 			foreach ( $order['items'] as &$item ) {
 				$item['unit_price_fmt'] = pingc_format_price( $item['unit_price'] );
 				$item['line_total_fmt'] = pingc_format_price( $item['line_total'] );
+				$item['thumb_url']      = ! empty( $item['product_id'] ) ? (string) get_the_post_thumbnail_url( (int) $item['product_id'], 'thumbnail' ) : '';
 			}
 		}
 

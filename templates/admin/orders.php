@@ -50,6 +50,7 @@ include PINGC_PLUGIN_DIR . 'templates/admin/layout-header.php';
 				<thead>
 					<tr>
 						<th><?php esc_html_e( 'Order #', 'pingcommerce-for-whatsapp' ); ?></th>
+						<th><?php esc_html_e( 'Product', 'pingcommerce-for-whatsapp' ); ?></th>
 						<th><?php esc_html_e( 'Customer', 'pingcommerce-for-whatsapp' ); ?></th>
 						<th><?php esc_html_e( 'Phone', 'pingcommerce-for-whatsapp' ); ?></th>
 						<th><?php esc_html_e( 'Payment / TrxID', 'pingcommerce-for-whatsapp' ); ?></th>
@@ -63,6 +64,26 @@ include PINGC_PLUGIN_DIR . 'templates/admin/layout-header.php';
 					<?php foreach ( $orders as $pingc_o ) : ?>
 						<tr data-order-row="<?php echo esc_attr( (string) $pingc_o['id'] ); ?>">
 							<td><strong>#<?php echo esc_html( $pingc_o['order_number'] ); ?></strong></td>
+							<td>
+								<div class="pingc-order-prod">
+									<?php if ( ! empty( $pingc_o['thumb_url'] ) ) : ?>
+										<img src="<?php echo esc_url( $pingc_o['thumb_url'] ); ?>" alt="" class="pingc-order-thumb" width="38" height="38" />
+									<?php else : ?>
+										<span class="pingc-order-thumb pingc-order-thumb--placeholder"><?php echo esc_html( $pingc_o['primary_item'] ? mb_substr( $pingc_o['primary_item'], 0, 1 ) : '#' ); ?></span>
+									<?php endif; ?>
+									<div class="pingc-order-prod__text">
+										<span><?php echo esc_html( $pingc_o['primary_item'] ? $pingc_o['primary_item'] : '—' ); ?></span>
+										<?php if ( ! empty( $pingc_o['item_count'] ) && (int) $pingc_o['item_count'] > 1 ) : ?>
+											<small class="pingc-muted">
+												<?php
+												/* translators: %d: Number of additional items */
+												echo esc_html( sprintf( __( '+%d more', 'pingcommerce-for-whatsapp' ), (int) $pingc_o['item_count'] - 1 ) );
+												?>
+											</small>
+										<?php endif; ?>
+									</div>
+								</div>
+							</td>
 							<td><?php echo esc_html( $pingc_o['customer_name'] ); ?></td>
 							<td><?php echo esc_html( $pingc_o['phone'] ); ?></td>
 							<td>

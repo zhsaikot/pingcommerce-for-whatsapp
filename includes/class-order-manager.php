@@ -354,8 +354,44 @@ class PingC_Order_Manager {
 
 		$params[] = $limit;
 		$sql      = 'SELECT * FROM %i WHERE ' . implode( ' AND ', $where ) . ' ORDER BY id DESC LIMIT %d';
+		$orders   = $wpdb->get_results( $wpdb->prepare( $sql, $params ), ARRAY_A );
 
-		return $wpdb->get_results( $wpdb->prepare( $sql, $params ), ARRAY_A );
+		if ( empty( $orders ) ) {
+			return $orders;
+		}
+
+		$order_ids   = array_map( 'absint', wp_list_pluck( $orders, 'id' ) );
+		$items_table = $wpdb->prefix . 'pingc_order_items';
+		$ph          = implode( ',', array_fill( 0, count( $order_ids ), '%d' ) );
+		$item_params = array_merge( array( $items_table ), $order_ids );
+		$all_items   = $wpdb->get_results(
+			$wpdb->prepare( "SELECT order_id, product_id, product_name FROM %i WHERE order_id IN ({$ph}) ORDER BY id ASC", $item_params ),
+			ARRAY_A
+		);
+
+		$by_order = array();
+		foreach ( $all_items as $it ) {
+			$oid = (int) $it['order_id'];
+			if ( ! isset( $by_order[ $oid ] ) ) {
+				$by_order[ $oid ] = array(
+					'product_id'   => (int) $it['product_id'],
+					'product_name' => (string) $it['product_name'],
+					'count'        => 0,
+				);
+			}
+			$by_order[ $oid ]['count']++;
+		}
+
+		foreach ( $orders as &$ord ) {
+			$oid                 = (int) $ord['id'];
+			$meta                = isset( $by_order[ $oid ] ) ? $by_order[ $oid ] : null;
+			$pid                 = $meta ? $meta['product_id'] : 0;
+			$ord['primary_item'] = $meta ? $meta['product_name'] : '';
+			$ord['item_count']   = $meta ? $meta['count'] : 0;
+			$ord['thumb_url']    = $pid ? (string) get_the_post_thumbnail_url( $pid, 'thumbnail' ) : '';
+		}
+
+		return $orders;
 	}
 
 	/**

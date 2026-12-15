@@ -244,9 +244,20 @@
 					modalBody.appendChild(meta);
 
 					var list = document.createElement('ul');
+					list.className = 'pingc-modal-items';
 					(order.items || []).forEach(function (it) {
 						var li = document.createElement('li');
-						li.textContent = it.qty + 'x ' + it.product_name + (it.variation ? ' (' + it.variation + ')' : '') + ' — ' + it.line_total_fmt;
+						li.className = 'pingc-order-prod';
+						if (it.thumb_url) {
+							var img = document.createElement('img');
+							img.src = it.thumb_url;
+							img.alt = '';
+							img.className = 'pingc-order-thumb';
+							li.appendChild(img);
+						}
+						var span = document.createElement('span');
+						span.textContent = it.qty + 'x ' + it.product_name + (it.variation ? ' (' + it.variation + ')' : '') + ' — ' + it.line_total_fmt;
+						li.appendChild(span);
 						list.appendChild(li);
 					});
 					modalBody.appendChild(list);
