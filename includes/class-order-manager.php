@@ -365,7 +365,7 @@ class PingC_Order_Manager {
 		$ph          = implode( ',', array_fill( 0, count( $order_ids ), '%d' ) );
 		$item_params = array_merge( array( $items_table ), $order_ids );
 		$all_items   = $wpdb->get_results(
-			$wpdb->prepare( "SELECT order_id, product_id, product_name FROM %i WHERE order_id IN ({$ph}) ORDER BY id ASC", $item_params ),
+			$wpdb->prepare( "SELECT order_id, product_id, product_name, variation, qty FROM %i WHERE order_id IN ({$ph}) ORDER BY id ASC", $item_params ),
 			ARRAY_A
 		);
 
@@ -377,6 +377,15 @@ class PingC_Order_Manager {
 					'product_id'   => (int) $it['product_id'],
 					'product_name' => (string) $it['product_name'],
 					'count'        => 0,
+					'extra_items'  => array(),
+				);
+			} else {
+				$pid                             = (int) $it['product_id'];
+				$by_order[ $oid ]['extra_items'][] = array(
+					'name'      => (string) $it['product_name'],
+					'variation' => (string) $it['variation'],
+					'qty'       => (int) $it['qty'],
+					'thumb_url' => $pid ? (string) get_the_post_thumbnail_url( $pid, 'thumbnail' ) : '',
 				);
 			}
 			$by_order[ $oid ]['count']++;
@@ -388,6 +397,7 @@ class PingC_Order_Manager {
 			$pid                 = $meta ? $meta['product_id'] : 0;
 			$ord['primary_item'] = $meta ? $meta['product_name'] : '';
 			$ord['item_count']   = $meta ? $meta['count'] : 0;
+			$ord['extra_items']  = $meta ? $meta['extra_items'] : array();
 			$ord['thumb_url']    = $pid ? (string) get_the_post_thumbnail_url( $pid, 'thumbnail' ) : '';
 		}
 

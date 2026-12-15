@@ -74,12 +74,33 @@ include PINGC_PLUGIN_DIR . 'templates/admin/layout-header.php';
 									<div class="pingc-order-prod__text">
 										<span><?php echo esc_html( $pingc_o['primary_item'] ? $pingc_o['primary_item'] : '—' ); ?></span>
 										<?php if ( ! empty( $pingc_o['item_count'] ) && (int) $pingc_o['item_count'] > 1 ) : ?>
-											<small class="pingc-muted">
-												<?php
-												/* translators: %d: Number of additional items */
-												echo esc_html( sprintf( __( '+%d more', 'pingcommerce-for-whatsapp' ), (int) $pingc_o['item_count'] - 1 ) );
-												?>
-											</small>
+											<div class="pingc-more-wrap">
+												<button type="button" class="pingc-more-items-btn">
+													<?php
+													/* translators: %d: Number of additional items */
+													echo esc_html( sprintf( __( '+%d more', 'pingcommerce-for-whatsapp' ), (int) $pingc_o['item_count'] - 1 ) );
+													?>
+												</button>
+												<?php if ( ! empty( $pingc_o['extra_items'] ) ) : ?>
+													<div class="pingc-more-popover" role="tooltip">
+														<?php foreach ( $pingc_o['extra_items'] as $pingc_ex ) : ?>
+															<div class="pingc-more-popover__item">
+																<?php if ( ! empty( $pingc_ex['thumb_url'] ) ) : ?>
+																	<img src="<?php echo esc_url( $pingc_ex['thumb_url'] ); ?>" alt="" class="pingc-more-popover__thumb" width="28" height="28" />
+																<?php endif; ?>
+																<span>
+																	<?php
+																	echo esc_html( $pingc_ex['qty'] . '× ' . $pingc_ex['name'] );
+																	if ( '' !== $pingc_ex['variation'] ) {
+																		echo ' <small>(' . esc_html( $pingc_ex['variation'] ) . ')</small>';
+																	}
+																	?>
+																</span>
+															</div>
+														<?php endforeach; ?>
+													</div>
+												<?php endif; ?>
+											</div>
 										<?php endif; ?>
 									</div>
 								</div>

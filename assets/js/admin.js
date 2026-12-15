@@ -460,6 +460,26 @@
 		});
 	}
 
+	// Click toggle for "+N more" order items popover
+	document.addEventListener('click', function (e) {
+		var btn = e.target && e.target.closest ? e.target.closest('.pingc-more-items-btn') : null;
+		if (btn) {
+			e.stopPropagation();
+			var wrap = btn.closest('.pingc-more-wrap');
+			if (wrap) {
+				var wasOpen = wrap.classList.contains('is-open');
+				document.querySelectorAll('.pingc-more-wrap.is-open').forEach(function (el) { el.classList.remove('is-open'); });
+				if (!wasOpen) {
+					wrap.classList.add('is-open');
+				}
+			}
+			return;
+		}
+		if (!e.target.closest || !e.target.closest('.pingc-more-wrap')) {
+			document.querySelectorAll('.pingc-more-wrap.is-open').forEach(function (el) { el.classList.remove('is-open'); });
+		}
+	});
+
 	// Inline Status Dropdown in Orders Table
 	document.querySelectorAll('.pingc-status-select').forEach(function (sel) {
 		sel.addEventListener('change', function () {

@@ -165,6 +165,56 @@
 	flex-direction: column;
 	gap: 8px;
 }
+.pingc-more-wrap {
+	position: relative;
+	display: inline-block;
+	align-self: flex-start;
+}
+.pingc-more-items-btn {
+	background: none;
+	border: 0;
+	padding: 0;
+	font-size: 12px;
+	font-weight: 600;
+	color: var(--pc-green);
+	cursor: pointer;
+	text-decoration: underline dotted;
+}
+.pingc-more-popover {
+	display: none;
+	position: absolute;
+	top: calc(100% + 6px);
+	left: 0;
+	z-index: 50;
+	min-width: 230px;
+	background: #ffffff;
+	border: 1px solid var(--pc-border);
+	border-radius: 10px;
+	padding: 8px 10px;
+	box-shadow: 0 10px 28px rgba(23, 32, 51, 0.14);
+	flex-direction: column;
+	gap: 8px;
+}
+.pingc-more-wrap:hover .pingc-more-popover,
+.pingc-more-wrap.is-open .pingc-more-popover {
+	display: flex;
+}
+.pingc-more-popover__item {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	font-size: 12.5px;
+	color: var(--pc-ink);
+}
+.pingc-more-popover__thumb {
+	width: 28px;
+	height: 28px;
+	aspect-ratio: 1 / 1;
+	border-radius: 6px;
+	object-fit: cover;
+	border: 1px solid var(--pc-border);
+	flex-shrink: 0;
+}
 
 .pingc-form { max-width: 640px; display: flex; flex-direction: column; gap: 14px; }
 .pingc-field { display: flex; flex-direction: column; gap: 6px; }
