@@ -94,6 +94,7 @@ if ( ! empty( $pingc_vars ) && is_array( $pingc_vars ) ) {
 			</div>
 
 			<div class="pingc-single-info">
+				<h1 class="pingc-single-title"><?php echo esc_html( get_the_title( $product_id ) ); ?></h1>
 				<div class="pingc-single-badges">
 					<?php if ( '' !== $pingc_cat_name ) : ?>
 						<span class="pingc-card__cat"><?php echo esc_html( $pingc_cat_name ); ?></span>
