@@ -1,6 +1,6 @@
 <?php
 /**
- * Unified Storefront Archive Template (replaces theme's blog-style CPT archive).
+ * Unified Storefront Archive Template (Classic & Block Theme compatible).
  *
  * @package PingCommerce
  */
@@ -8,8 +8,6 @@
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
-
-get_header();
 
 $pingc_archive_settings = pingc_get_settings();
 $pingc_archive_title    = ! empty( $pingc_archive_settings['store_name'] ) ? $pingc_archive_settings['store_name'] : __( 'Store', 'pingcommerce-for-whatsapp' );
@@ -21,18 +19,56 @@ if ( is_tax( 'pingc_category' ) ) {
 		$pingc_cat_slug      = $pingc_term->slug;
 	}
 }
-?>
-<main id="pingc-archive-main" class="pingc-archive-wrap">
-	<h1 class="pingc-archive-title"><?php echo esc_html( $pingc_archive_title ); ?></h1>
+
+$pingc_is_block = function_exists( 'wp_is_block_theme' ) && wp_is_block_theme();
+
+if ( $pingc_is_block ) :
+	$pingc_header_html = do_blocks( '<!-- wp:template-part {"slug":"header","tagName":"header"} /-->' );
+	$pingc_footer_html = do_blocks( '<!-- wp:template-part {"slug":"footer","tagName":"footer"} /-->' );
+	?><!DOCTYPE html>
+	<html <?php language_attributes(); ?>>
+	<head>
+		<meta charset="<?php bloginfo( 'charset' ); ?>" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<?php wp_head(); ?>
+	</head>
+	<body <?php body_class(); ?>>
+	<?php wp_body_open(); ?>
+	<div class="wp-site-blocks">
+		<?php echo $pingc_header_html; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>
+		<main id="pingc-archive-main" class="pingc-archive-wrap">
+			<h1 class="pingc-archive-title"><?php echo esc_html( $pingc_archive_title ); ?></h1>
+			<?php
+			// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+			echo PingC_Frontend::render_shortcode(
+				array(
+					'limit'    => 24,
+					'category' => $pingc_cat_slug,
+				)
+			);
+			?>
+		</main>
+		<?php echo $pingc_footer_html; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>
+	</div>
+	<?php wp_footer(); ?>
+	</body>
+	</html>
 	<?php
-	// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
-	echo PingC_Frontend::render_shortcode(
-		array(
-			'limit'    => 24,
-			'category' => $pingc_cat_slug,
-		)
-	);
+else :
+	get_header();
 	?>
-</main>
-<?php
-get_footer();
+	<main id="pingc-archive-main" class="pingc-archive-wrap">
+		<h1 class="pingc-archive-title"><?php echo esc_html( $pingc_archive_title ); ?></h1>
+		<?php
+		// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+		echo PingC_Frontend::render_shortcode(
+			array(
+				'limit'    => 24,
+				'category' => $pingc_cat_slug,
+			)
+		);
+		?>
+	</main>
+	<?php
+	get_footer();
+endif;

@@ -35,8 +35,8 @@
 				return;
 			}
 			mediaFrame = wp.media({
-				title: 'Select Product Gallery Images',
-				button: { text: 'Add to Gallery' },
+				title: (typeof pingcAdmin !== 'undefined' && pingcAdmin.i18n.mediaTitle) || 'Select Product Gallery Images',
+				button: { text: (typeof pingcAdmin !== 'undefined' && pingcAdmin.i18n.mediaBtn) || 'Add to Gallery' },
 				multiple: true,
 				library: { type: 'image' },
 			});
@@ -141,8 +141,8 @@
 				return;
 			}
 			logoFrame = wp.media({
-				title: 'Select Dashboard Logo',
-				button: { text: 'Use Logo' },
+				title: (typeof pingcAdmin !== 'undefined' && pingcAdmin.i18n.logoTitle) || 'Select Dashboard Logo',
+				button: { text: (typeof pingcAdmin !== 'undefined' && pingcAdmin.i18n.logoBtn) || 'Use Logo' },
 				multiple: false,
 				library: { type: 'image' },
 			});
@@ -238,7 +238,7 @@
 		btn.addEventListener('click', function () {
 			currentOrderId = parseInt(btn.getAttribute('data-order-id'), 10);
 			modal.removeAttribute('hidden');
-			modalBody.textContent = 'Loading...';
+			modalBody.textContent = pingcAdmin.i18n.loading || 'Loading...';
 
 			fetch(pingcAdmin.restUrl + '/orders/' + currentOrderId, {
 				headers: { 'X-WP-Nonce': pingcAdmin.nonce },
@@ -419,7 +419,7 @@
 
 			if (items.length === 0) {
 				if (manualErrEl) {
-					manualErrEl.textContent = 'Please select at least one product.';
+					manualErrEl.textContent = pingcAdmin.i18n.selectProduct || 'Please select at least one product.';
 					manualErrEl.removeAttribute('hidden');
 				}
 				return;
@@ -557,7 +557,7 @@
 	var deleteOrderBtn = document.getElementById('pingc-modal-delete');
 	if (deleteOrderBtn) {
 		deleteOrderBtn.addEventListener('click', function () {
-			if (!currentOrderId || !window.confirm('Delete this order permanently?')) {
+			if (!currentOrderId || !window.confirm(pingcAdmin.i18n.confirmDeleteOrder || 'Delete this order permanently?')) {
 				return;
 			}
 			deleteOrderBtn.disabled = true;

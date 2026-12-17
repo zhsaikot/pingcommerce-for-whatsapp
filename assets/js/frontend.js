@@ -180,13 +180,17 @@
 		if (subEl) { subEl.textContent = fmt(sub); }
 		if (delEl) { delEl.textContent = fee > 0 ? '+' + fmt(fee) : fmt(0); }
 		if (delLbl) {
-			var labels = { inside_dhaka: 'Delivery (Inside Dhaka)', outside_dhaka: 'Delivery (Outside Dhaka)', pickup: 'Delivery (Store Pickup)' };
-			delLbl.textContent = labels[method] || 'Delivery Charge';
+			var labels = {
+				inside_dhaka: pingcStore.i18n.deliveryInside,
+				outside_dhaka: pingcStore.i18n.deliveryOutside,
+				pickup: pingcStore.i18n.deliveryPickup,
+			};
+			delLbl.textContent = labels[method] || pingcStore.i18n.deliveryCharge;
 		}
 		if (discRow && discEl) {
 			if (disc > 0) {
 				if (discLbl && appliedCoupon.code) {
-					discLbl.textContent = 'Coupon (' + appliedCoupon.code + ')';
+					discLbl.textContent = (pingcStore.i18n.couponLabel || 'Coupon (%s)').replace('%s', appliedCoupon.code);
 				}
 				discEl.textContent = '-' + fmt(disc);
 				discRow.removeAttribute('hidden');
@@ -196,7 +200,7 @@
 		}
 		if (savedEl) {
 			if (disc > 0) {
-				savedEl.textContent = 'You saved ' + fmt(disc) + '!';
+				savedEl.textContent = (pingcStore.i18n.youSaved || 'You saved %s!').replace('%s', fmt(disc));
 				savedEl.removeAttribute('hidden');
 			} else {
 				savedEl.setAttribute('hidden', 'hidden');
@@ -445,15 +449,15 @@
 			}
 			var val = r.value;
 			if (val === 'bkash') {
-				inst.textContent = 'Send Money to bKash: ' + (inst.getAttribute('data-bkash') || 'N/A');
+				inst.textContent = pingcStore.i18n.bkashPrompt + ' ' + (inst.getAttribute('data-bkash') || 'N/A');
 				infoBox.removeAttribute('hidden');
 				trxWrap.removeAttribute('hidden');
 			} else if (val === 'nagad') {
-				inst.textContent = 'Send Money to Nagad: ' + (inst.getAttribute('data-nagad') || 'N/A');
+				inst.textContent = pingcStore.i18n.nagadPrompt + ' ' + (inst.getAttribute('data-nagad') || 'N/A');
 				infoBox.removeAttribute('hidden');
 				trxWrap.removeAttribute('hidden');
 			} else if (val === 'bank') {
-				inst.textContent = inst.getAttribute('data-bank') || 'Bank transfer details';
+				inst.textContent = inst.getAttribute('data-bank') || pingcStore.i18n.bankDefault;
 				infoBox.removeAttribute('hidden');
 				trxWrap.setAttribute('hidden', 'hidden');
 			} else {
@@ -485,13 +489,13 @@
 					if (res && res.valid) {
 						appliedCoupon = { code: res.code, discount: Number(res.discount || 0) };
 						if (couponMsg) {
-							couponMsg.textContent = 'Coupon ' + res.code + ' applied: -' + res.discount_fmt;
+							couponMsg.textContent = (pingcStore.i18n.couponApplied || 'Coupon %1$s applied: -%2$s').replace('%1$s', res.code).replace('%2$s', res.discount_fmt);
 							couponMsg.removeAttribute('hidden');
 						}
 					} else {
 						appliedCoupon = { code: '', discount: 0 };
 						if (couponMsg) {
-							couponMsg.textContent = 'Invalid or expired promo code.';
+							couponMsg.textContent = pingcStore.i18n.couponInvalid;
 							couponMsg.removeAttribute('hidden');
 						}
 					}
@@ -539,7 +543,7 @@
 					submitBtn.disabled = false;
 					submitBtn.textContent = pingcStore.i18n.placeOrder;
 					if (!res.ok) {
-						errEl.textContent = (res.data && res.data.message) ? res.data.message : 'Error';
+						errEl.textContent = (res.data && res.data.message) ? res.data.message : pingcStore.i18n.genericError;
 						errEl.removeAttribute('hidden');
 						return;
 					}
@@ -554,7 +558,7 @@
 				.catch(function () {
 					submitBtn.disabled = false;
 					submitBtn.textContent = pingcStore.i18n.placeOrder;
-					errEl.textContent = 'Network error. Please try again.';
+					errEl.textContent = pingcStore.i18n.networkError;
 					errEl.removeAttribute('hidden');
 				});
 		});

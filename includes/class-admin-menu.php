@@ -228,10 +228,17 @@ class PingC_Admin_Menu {
 				'restUrl' => esc_url_raw( rest_url( 'pingc/v1' ) ),
 				'nonce'   => wp_create_nonce( 'wp_rest' ),
 				'i18n'    => array(
-					'importing'   => __( 'Importing...', 'pingcommerce-for-whatsapp' ),
-					'saved'       => __( 'Status updated.', 'pingcommerce-for-whatsapp' ),
-					'error'       => __( 'Something went wrong.', 'pingcommerce-for-whatsapp' ),
-					'invoiceBase' => admin_url( 'admin.php?page=pingc-invoice&order_id=' ),
+					'importing'          => __( 'Importing...', 'pingcommerce-for-whatsapp' ),
+					'saved'              => __( 'Status updated.', 'pingcommerce-for-whatsapp' ),
+					'error'              => __( 'Something went wrong.', 'pingcommerce-for-whatsapp' ),
+					'loading'            => __( 'Loading...', 'pingcommerce-for-whatsapp' ),
+					'confirmDeleteOrder' => __( 'Delete this order permanently?', 'pingcommerce-for-whatsapp' ),
+					'selectProduct'      => __( 'Please select at least one product.', 'pingcommerce-for-whatsapp' ),
+					'mediaTitle'         => __( 'Select Product Gallery Images', 'pingcommerce-for-whatsapp' ),
+					'mediaBtn'           => __( 'Add to Gallery', 'pingcommerce-for-whatsapp' ),
+					'logoTitle'          => __( 'Select Dashboard Logo', 'pingcommerce-for-whatsapp' ),
+					'logoBtn'            => __( 'Use Logo', 'pingcommerce-for-whatsapp' ),
+					'invoiceBase'        => admin_url( 'admin.php?page=pingc-invoice&order_id=' ),
 				),
 			)
 		);

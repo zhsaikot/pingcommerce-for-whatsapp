@@ -112,12 +112,28 @@ class PingC_Frontend {
 					'pickup'        => (float) $settings['delivery_pickup_fee'],
 				),
 				'i18n'           => array(
-					'added'       => __( 'Added to cart', 'pingcommerce-for-whatsapp' ),
-					'emptyCart'   => __( 'Your cart is empty.', 'pingcommerce-for-whatsapp' ),
-					'copied'      => __( 'Order summary copied!', 'pingcommerce-for-whatsapp' ),
-					'submitting'  => __( 'Placing order...', 'pingcommerce-for-whatsapp' ),
-					'placeOrder'  => __( 'Place Order & Send on WhatsApp', 'pingcommerce-for-whatsapp' ),
-					'outOfStock'  => __( 'Out of Stock', 'pingcommerce-for-whatsapp' ),
+					'added'           => __( 'Added to cart', 'pingcommerce-for-whatsapp' ),
+					'emptyCart'       => __( 'Your cart is empty.', 'pingcommerce-for-whatsapp' ),
+					'copied'          => __( 'Order summary copied!', 'pingcommerce-for-whatsapp' ),
+					'submitting'      => __( 'Placing order...', 'pingcommerce-for-whatsapp' ),
+					'placeOrder'      => __( 'Place Order & Send on WhatsApp', 'pingcommerce-for-whatsapp' ),
+					'outOfStock'      => __( 'Out of Stock', 'pingcommerce-for-whatsapp' ),
+					/* translators: 1: Coupon code, 2: Formatted discount amount */
+					'couponApplied'   => __( 'Coupon %1$s applied: -%2$s', 'pingcommerce-for-whatsapp' ),
+					'couponInvalid'   => __( 'Invalid or expired promo code.', 'pingcommerce-for-whatsapp' ),
+					/* translators: %s: Formatted savings amount */
+					'youSaved'        => __( 'You saved %s!', 'pingcommerce-for-whatsapp' ),
+					'deliveryInside'  => __( 'Delivery (Inside Dhaka)', 'pingcommerce-for-whatsapp' ),
+					'deliveryOutside' => __( 'Delivery (Outside Dhaka)', 'pingcommerce-for-whatsapp' ),
+					'deliveryPickup'  => __( 'Delivery (Store Pickup)', 'pingcommerce-for-whatsapp' ),
+					'deliveryCharge'  => __( 'Delivery Charge', 'pingcommerce-for-whatsapp' ),
+					/* translators: %s: Coupon code */
+					'couponLabel'     => __( 'Coupon (%s)', 'pingcommerce-for-whatsapp' ),
+					'bkashPrompt'     => __( 'Send Money to bKash:', 'pingcommerce-for-whatsapp' ),
+					'nagadPrompt'     => __( 'Send Money to Nagad:', 'pingcommerce-for-whatsapp' ),
+					'bankDefault'     => __( 'Bank transfer details', 'pingcommerce-for-whatsapp' ),
+					'networkError'    => __( 'Network error. Please try again.', 'pingcommerce-for-whatsapp' ),
+					'genericError'    => __( 'Error', 'pingcommerce-for-whatsapp' ),
 				),
 			)
 		);

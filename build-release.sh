@@ -14,6 +14,8 @@ rsync -av \
   --exclude=".DS_Store" \
   --exclude="dist" \
   --exclude="node_modules" \
+  --exclude="blueprint.json" \
+  --exclude="README.md" \
   --exclude="build-release.sh" \
   ./ "${STAGE_DIR}/"
 
