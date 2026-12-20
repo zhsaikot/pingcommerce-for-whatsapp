@@ -128,8 +128,10 @@ class PingC_Activator {
 			'card_show_category'       => 1,
 			'card_show_stock'          => 1,
 			'card_show_excerpt'        => 0,
-			'coupons'                  => array(),
-			'delete_data_on_uninstall' => 0,
+			'coupons'                       => array(),
+			'elementor_single_template_id'  => 0,
+			'elementor_archive_template_id' => 0,
+			'delete_data_on_uninstall'      => 0,
 		);
 	}
 

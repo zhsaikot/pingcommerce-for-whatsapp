@@ -433,6 +433,11 @@ class PingC_Admin_Menu {
 			$current['product_slug'] = '' !== $pslug ? $pslug : 'product';
 		}
 
+		if ( 'elementor' === $tab ) {
+			$current['elementor_single_template_id']  = isset( $_POST['elementor_single_template_id'] ) ? absint( wp_unslash( $_POST['elementor_single_template_id'] ) ) : 0;
+			$current['elementor_archive_template_id'] = isset( $_POST['elementor_archive_template_id'] ) ? absint( wp_unslash( $_POST['elementor_archive_template_id'] ) ) : 0;
+		}
+
 		update_option( 'pingc_settings', $current );
 
 		if ( 'general' === $tab ) {

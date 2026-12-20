@@ -19,6 +19,7 @@ $pingc_tabs = array(
 	'coupons'    => __( 'Coupons', 'pingcommerce-for-whatsapp' ),
 	'shop_hours' => __( 'Shop Hours', 'pingcommerce-for-whatsapp' ),
 	'appearance' => __( 'Appearance', 'pingcommerce-for-whatsapp' ),
+	'elementor'  => __( 'Elementor', 'pingcommerce-for-whatsapp' ),
 	'demo_data'  => __( 'Demo Data', 'pingcommerce-for-whatsapp' ),
 );
 // phpcs:ignore WordPress.Security.NonceVerification.Recommended
@@ -328,6 +329,44 @@ $pingc_saved = isset( $_GET['updated'] ) && '1' === $_GET['updated'];
 					<div class="pingc-field pingc-field--check">
 						<label><input type="checkbox" name="card_show_excerpt" value="1" <?php checked( (int) $settings['card_show_excerpt'], 1 ); ?> /> <?php esc_html_e( 'Show short description on product cards', 'pingcommerce-for-whatsapp' ); ?></label>
 					</div>
+
+				<?php elseif ( 'elementor' === $sub_tab ) : ?>
+					<h2 class="pingc-card__title"><?php esc_html_e( 'Elementor Templates & Theme Builder', 'pingcommerce-for-whatsapp' ); ?></h2>
+					<?php if ( ! pingc_is_elementor_active() ) : ?>
+						<p class="pingc-muted"><?php esc_html_e( 'Elementor is not currently active. Install and activate Elementor to design Single Product pages, Archives, and Loop Item cards visually.', 'pingcommerce-for-whatsapp' ); ?></p>
+					<?php else : ?>
+						<?php $pingc_el_templates = class_exists( 'PingC_Elementor' ) ? PingC_Elementor::get_elementor_templates() : array(); ?>
+						<p class="pingc-muted">
+							<?php esc_html_e( 'Assign saved Elementor templates below for Elementor Free. If you use Elementor Pro Theme Builder, Display Conditions automatically take priority over these dropdowns.', 'pingcommerce-for-whatsapp' ); ?>
+						</p>
+						<div class="pingc-field">
+							<label for="elementor_single_template_id"><?php esc_html_e( 'Single Product Template', 'pingcommerce-for-whatsapp' ); ?></label>
+							<select id="elementor_single_template_id" name="elementor_single_template_id" class="pingc-input">
+								<option value="0"><?php esc_html_e( 'Default PingCommerce Layout', 'pingcommerce-for-whatsapp' ); ?></option>
+								<?php foreach ( $pingc_el_templates as $pingc_tid => $pingc_ttitle ) : ?>
+									<option value="<?php echo esc_attr( (string) $pingc_tid ); ?>" <?php selected( (int) $settings['elementor_single_template_id'], (int) $pingc_tid ); ?>>
+										<?php echo esc_html( $pingc_ttitle ); ?>
+									</option>
+								<?php endforeach; ?>
+							</select>
+						</div>
+						<div class="pingc-field">
+							<label for="elementor_archive_template_id"><?php esc_html_e( 'Product Archive / Shop Template', 'pingcommerce-for-whatsapp' ); ?></label>
+							<select id="elementor_archive_template_id" name="elementor_archive_template_id" class="pingc-input">
+								<option value="0"><?php esc_html_e( 'Default PingCommerce Grid', 'pingcommerce-for-whatsapp' ); ?></option>
+								<?php foreach ( $pingc_el_templates as $pingc_tid => $pingc_ttitle ) : ?>
+									<option value="<?php echo esc_attr( (string) $pingc_tid ); ?>" <?php selected( (int) $settings['elementor_archive_template_id'], (int) $pingc_tid ); ?>>
+										<?php echo esc_html( $pingc_ttitle ); ?>
+									</option>
+								<?php endforeach; ?>
+							</select>
+						</div>
+						<p>
+							<a href="<?php echo esc_url( admin_url( 'edit.php?post_type=elementor_library' ) ); ?>" class="pingc-btn pingc-btn--outline">
+								<?php esc_html_e( 'Manage Elementor Templates', 'pingcommerce-for-whatsapp' ); ?>
+							</a>
+						</p>
+					<?php endif; ?>
 				<?php endif; ?>
 
 				<div class="pingc-form__submit">

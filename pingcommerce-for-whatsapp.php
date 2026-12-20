@@ -46,6 +46,19 @@ function pingc_init_plugin() {
 	PingC_REST_API::init();
 	PingC_Admin_Menu::init();
 	PingC_Frontend::init();
+
+	if ( did_action( 'elementor/loaded' ) ) {
+		require_once PINGC_PLUGIN_DIR . 'includes/elementor/class-elementor-integration.php';
+		PingC_Elementor::init();
+	} else {
+		add_action(
+			'elementor/loaded',
+			function () {
+				require_once PINGC_PLUGIN_DIR . 'includes/elementor/class-elementor-integration.php';
+				PingC_Elementor::init();
+			}
+		);
+	}
 }
 add_action( 'plugins_loaded', 'pingc_init_plugin' );
 

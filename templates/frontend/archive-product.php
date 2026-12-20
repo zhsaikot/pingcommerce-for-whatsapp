@@ -20,7 +20,9 @@ if ( is_tax( 'pingc_category' ) ) {
 	}
 }
 
-$pingc_is_block = function_exists( 'wp_is_block_theme' ) && wp_is_block_theme();
+$pingc_is_block   = function_exists( 'wp_is_block_theme' ) && wp_is_block_theme();
+$pingc_el_archive = class_exists( 'PingC_Elementor' ) ? PingC_Elementor::get_assigned_template_id( 'archive' ) : 0;
+$pingc_el_html    = $pingc_el_archive > 0 ? PingC_Elementor::render_elementor_template( $pingc_el_archive ) : '';
 
 if ( $pingc_is_block ) :
 	$pingc_header_html = do_blocks( '<!-- wp:template-part {"slug":"header","tagName":"header"} /-->' );
@@ -37,16 +39,20 @@ if ( $pingc_is_block ) :
 	<div class="wp-site-blocks">
 		<?php echo $pingc_header_html; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>
 		<main id="pingc-archive-main" class="pingc-archive-wrap">
-			<h1 class="pingc-archive-title"><?php echo esc_html( $pingc_archive_title ); ?></h1>
-			<?php
-			// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
-			echo PingC_Frontend::render_shortcode(
-				array(
-					'limit'    => 24,
-					'category' => $pingc_cat_slug,
-				)
-			);
-			?>
+			<?php if ( '' !== $pingc_el_html ) : ?>
+				<?php echo $pingc_el_html; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>
+			<?php else : ?>
+				<h1 class="pingc-archive-title"><?php echo esc_html( $pingc_archive_title ); ?></h1>
+				<?php
+				// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+				echo PingC_Frontend::render_shortcode(
+					array(
+						'limit'    => 24,
+						'category' => $pingc_cat_slug,
+					)
+				);
+				?>
+			<?php endif; ?>
 		</main>
 		<?php echo $pingc_footer_html; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>
 	</div>
@@ -58,16 +64,20 @@ else :
 	get_header();
 	?>
 	<main id="pingc-archive-main" class="pingc-archive-wrap">
-		<h1 class="pingc-archive-title"><?php echo esc_html( $pingc_archive_title ); ?></h1>
-		<?php
-		// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
-		echo PingC_Frontend::render_shortcode(
-			array(
-				'limit'    => 24,
-				'category' => $pingc_cat_slug,
-			)
-		);
-		?>
+		<?php if ( '' !== $pingc_el_html ) : ?>
+			<?php echo $pingc_el_html; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>
+		<?php else : ?>
+			<h1 class="pingc-archive-title"><?php echo esc_html( $pingc_archive_title ); ?></h1>
+			<?php
+			// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+			echo PingC_Frontend::render_shortcode(
+				array(
+					'limit'    => 24,
+					'category' => $pingc_cat_slug,
+				)
+			);
+			?>
+		<?php endif; ?>
 	</main>
 	<?php
 	get_footer();

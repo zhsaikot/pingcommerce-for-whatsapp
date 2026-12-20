@@ -218,8 +218,26 @@ class PingC_Frontend {
 			return $content;
 		}
 
+		$product_id = get_the_ID();
+
+		// Let Elementor Pro Theme Builder or Elementor-edited products control their own layout.
+		if ( class_exists( 'PingC_Elementor' ) && PingC_Elementor::is_elementor_single_template( $product_id ) ) {
+			self::enqueue_storefront_assets();
+			return $content;
+		}
+
+		// Elementor Free mode: render assigned Elementor Library Single Product template.
+		if ( class_exists( 'PingC_Elementor' ) ) {
+			$assigned_tpl = PingC_Elementor::get_assigned_template_id( 'single' );
+			if ( $assigned_tpl > 0 ) {
+				$rendered = PingC_Elementor::render_elementor_template( $assigned_tpl );
+				if ( '' !== $rendered ) {
+					return '<div class="pingc-store pingc-el-single-tpl">' . $rendered . '</div>';
+				}
+			}
+		}
+
 		self::enqueue_storefront_assets();
-		$product_id       = get_the_ID();
 		$settings         = pingc_get_settings();
 		$product_desc     = $content;
 		$related_products = get_posts(
@@ -237,13 +255,18 @@ class PingC_Frontend {
 	}
 
 	/**
-	 * Use PingCommerce unified storefront template on product & category archives.
+	 * Use PingCommerce unified storefront template on product & category archives,
+	 * while letting Elementor Pro Theme Builder Archive templates take precedence.
 	 *
 	 * @param string $template Resolved template path.
 	 * @return string
 	 */
 	public static function override_archive_template( $template ) {
 		if ( is_post_type_archive( 'pingc_product' ) || is_tax( 'pingc_category' ) ) {
+			if ( class_exists( 'PingC_Elementor' ) && PingC_Elementor::is_elementor_archive_template() ) {
+				self::enqueue_storefront_assets();
+				return $template;
+			}
 			$custom = PINGC_PLUGIN_DIR . 'templates/frontend/archive-product.php';
 			if ( file_exists( $custom ) ) {
 				return $custom;
