@@ -90,6 +90,9 @@ class PingC_Elementor {
 			'class-widget-product-breadcrumb.php'  => 'PingC_Widget_Product_Breadcrumb',
 			'class-widget-related-products.php'    => 'PingC_Widget_Related_Products',
 			'class-widget-cart-button.php'         => 'PingC_Widget_Cart_Button',
+			'class-widget-live-search.php'         => 'PingC_Widget_Live_Search',
+			'class-widget-wishlist-button.php'     => 'PingC_Widget_Wishlist_Button',
+			'class-widget-product-reviews.php'     => 'PingC_Widget_Product_Reviews',
 		);
 
 		foreach ( $widget_files as $file => $class_name ) {
@@ -125,6 +128,7 @@ class PingC_Elementor {
 			'class-tag-product-stock.php'    => 'PingC_Tag_Product_Stock',
 			'class-tag-whatsapp-url.php'     => 'PingC_Tag_WhatsApp_URL',
 			'class-tag-product-category.php' => 'PingC_Tag_Product_Category',
+			'class-tag-product-rating.php'   => 'PingC_Tag_Product_Rating',
 		);
 
 		foreach ( $tag_files as $file => $class_name ) {

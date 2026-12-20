@@ -28,6 +28,8 @@ class PingC_Frontend {
 	 */
 	public static function init() {
 		add_shortcode( 'pingc_grid', array( __CLASS__, 'render_shortcode' ) );
+		add_shortcode( 'pingc_search', array( __CLASS__, 'render_search_shortcode' ) );
+		add_shortcode( 'pingc_wishlist_button', array( __CLASS__, 'render_wishlist_button_shortcode' ) );
 		add_action( 'init', array( __CLASS__, 'register_block' ) );
 		add_filter( 'the_content', array( __CLASS__, 'filter_single_product_content' ) );
 		add_filter( 'post_thumbnail_html', array( __CLASS__, 'hide_theme_single_thumbnail' ), 10, 2 );
@@ -63,7 +65,7 @@ class PingC_Frontend {
 
 		$should_load = is_singular( 'pingc_product' ) || is_post_type_archive( 'pingc_product' ) || is_tax( 'pingc_category' );
 		if ( ! $should_load && $post instanceof WP_Post ) {
-			if ( has_shortcode( $post->post_content, 'pingc_grid' ) || ( function_exists( 'has_block' ) && has_block( 'pingc/product-grid', $post ) ) ) {
+			if ( has_shortcode( $post->post_content, 'pingc_grid' ) || has_shortcode( $post->post_content, 'pingc_search' ) || has_shortcode( $post->post_content, 'pingc_wishlist_button' ) || ( function_exists( 'has_block' ) && has_block( 'pingc/product-grid', $post ) ) ) {
 				$should_load = true;
 			}
 		}
@@ -106,6 +108,11 @@ class PingC_Frontend {
 			array(
 				'restUrl'        => esc_url_raw( rest_url( 'pingc/v1' ) ),
 				'currencySymbol' => $symbol,
+				'features'       => array(
+					'liveSearch' => ! empty( $settings['enable_live_search'] ),
+					'wishlist'   => ! empty( $settings['enable_wishlist'] ),
+					'reviews'    => ! empty( $settings['enable_reviews'] ),
+				),
 				'deliveryFees'   => array(
 					'inside_dhaka'  => (float) $settings['delivery_inside_fee'],
 					'outside_dhaka' => (float) $settings['delivery_outside_fee'],
@@ -134,6 +141,14 @@ class PingC_Frontend {
 					'bankDefault'     => __( 'Bank transfer details', 'pingcommerce-for-whatsapp' ),
 					'networkError'    => __( 'Network error. Please try again.', 'pingcommerce-for-whatsapp' ),
 					'genericError'    => __( 'Error', 'pingcommerce-for-whatsapp' ),
+					'emptyWishlist'   => __( 'No saved items yet.', 'pingcommerce-for-whatsapp' ),
+					'moveToCart'      => __( 'Move to Cart', 'pingcommerce-for-whatsapp' ),
+					'remove'          => __( 'Remove', 'pingcommerce-for-whatsapp' ),
+					'searchNoResults' => __( 'No matching products found.', 'pingcommerce-for-whatsapp' ),
+					'searching'       => __( 'Searching...', 'pingcommerce-for-whatsapp' ),
+					'reviewSaving'    => __( 'Submitting...', 'pingcommerce-for-whatsapp' ),
+					'reviewSubmit'    => __( 'Submit Review', 'pingcommerce-for-whatsapp' ),
+					'selectRating'    => __( 'Please select a star rating.', 'pingcommerce-for-whatsapp' ),
 				),
 			)
 		);
@@ -156,6 +171,58 @@ class PingC_Frontend {
 			return ( $now >= $open && $now <= $close );
 		}
 		return ( $now >= $open || $now <= $close );
+	}
+
+	/**
+	 * Render [pingc_search] live product search shortcode.
+	 *
+	 * @param array $atts Shortcode attributes.
+	 * @return string
+	 */
+	public static function render_search_shortcode( $atts = array() ) {
+		self::enqueue_storefront_assets();
+		$atts = shortcode_atts(
+			array(
+				'placeholder' => __( 'Search products...', 'pingcommerce-for-whatsapp' ),
+				'limit'       => 6,
+			),
+			$atts,
+			'pingc_search'
+		);
+		ob_start();
+		?>
+		<div class="pingc-store pingc-search-wrap" data-limit="<?php echo esc_attr( (string) absint( $atts['limit'] ) ); ?>">
+			<input type="search" class="pingc-input pingc-js-live-search" placeholder="<?php echo esc_attr( $atts['placeholder'] ); ?>" autocomplete="off" />
+			<div class="pingc-search-dropdown" hidden></div>
+		</div>
+		<?php
+		return ob_get_clean();
+	}
+
+	/**
+	 * Render [pingc_wishlist_button] drawer trigger shortcode.
+	 *
+	 * @param array $atts Shortcode attributes.
+	 * @return string
+	 */
+	public static function render_wishlist_button_shortcode( $atts = array() ) {
+		self::enqueue_storefront_assets();
+		$atts = shortcode_atts(
+			array(
+				'label' => __( 'Wishlist', 'pingcommerce-for-whatsapp' ),
+			),
+			$atts,
+			'pingc_wishlist_button'
+		);
+		ob_start();
+		?>
+		<div class="pingc-store" style="display:inline-block;">
+			<button type="button" class="pingc-btn pingc-btn--outline pingc-js-open-wishlist">
+				&#9825; <?php echo esc_html( $atts['label'] ); ?> (<span class="pingc-wishlist-count">0</span>)
+			</button>
+		</div>
+		<?php
+		return ob_get_clean();
 	}
 
 	/**
@@ -300,6 +367,9 @@ class PingC_Frontend {
 		}
 		$settings = pingc_get_settings();
 		include PINGC_PLUGIN_DIR . 'templates/frontend/cart-drawer.php';
+		if ( ! empty( $settings['enable_wishlist'] ) ) {
+			include PINGC_PLUGIN_DIR . 'templates/frontend/wishlist-drawer.php';
+		}
 		include PINGC_PLUGIN_DIR . 'templates/frontend/checkout-form.php';
 
 		if ( ! empty( $settings['floating_wa_enabled'] ) ) :

@@ -95,6 +95,25 @@ if ( ! empty( $pingc_vars ) && is_array( $pingc_vars ) ) {
 
 			<div class="pingc-single-info">
 				<h1 class="pingc-single-title"><?php echo esc_html( get_the_title( $product_id ) ); ?></h1>
+				<?php
+				if ( ! empty( $settings['enable_reviews'] ) && class_exists( 'PingC_Reviews' ) ) :
+					$pingc_rating_sum = PingC_Reviews::get_rating_summary( $product_id );
+					if ( $pingc_rating_sum['count'] > 0 ) :
+						?>
+						<div class="pingc-rating-summary">
+							<span class="pingc-stars" aria-hidden="true"><?php echo esc_html( PingC_Reviews::format_stars( $pingc_rating_sum['avg'] ) ); ?></span>
+							<strong><?php echo esc_html( number_format( $pingc_rating_sum['avg'], 1 ) ); ?></strong>
+							<a href="#pingc-reviews" class="pingc-muted">
+								<?php
+								/* translators: %d: Number of reviews */
+								echo esc_html( sprintf( _n( '(%d review)', '(%d reviews)', $pingc_rating_sum['count'], 'pingcommerce-for-whatsapp' ), $pingc_rating_sum['count'] ) );
+								?>
+							</a>
+						</div>
+						<?php
+					endif;
+				endif;
+				?>
 				<div class="pingc-single-badges">
 					<?php if ( '' !== $pingc_cat_name ) : ?>
 						<span class="pingc-card__cat"><?php echo esc_html( $pingc_cat_name ); ?></span>
@@ -167,6 +186,18 @@ if ( ! empty( $pingc_vars ) && is_array( $pingc_vars ) ) {
 					<button type="button" id="pingc-open-cart-btn" class="pingc-btn pingc-btn--outline pingc-cart-pill-btn">
 						<?php esc_html_e( 'Cart', 'pingcommerce-for-whatsapp' ); ?> (<span id="pingc-cart-count">0</span>)
 					</button>
+					<?php if ( ! empty( $settings['enable_wishlist'] ) ) : ?>
+						<button type="button"
+							class="pingc-btn pingc-btn--outline pingc-wishlist-btn pingc-js-wishlist-toggle"
+							aria-label="<?php esc_attr_e( 'Save to wishlist', 'pingcommerce-for-whatsapp' ); ?>"
+							data-id="<?php echo esc_attr( (string) $product_id ); ?>"
+							data-title="<?php echo esc_attr( get_the_title( $product_id ) ); ?>"
+							data-price="<?php echo esc_attr( (string) $pingc_init_price ); ?>"
+							data-url="<?php echo esc_url( get_permalink( $product_id ) ); ?>"
+							data-thumb="<?php echo esc_url( $pingc_main_img ); ?>">
+							<span aria-hidden="true">&#9825;</span> <?php esc_html_e( 'Save', 'pingcommerce-for-whatsapp' ); ?>
+						</button>
+					<?php endif; ?>
 				</div>
 
 				<div class="pingc-single-cta-row">
@@ -220,6 +251,64 @@ if ( ! empty( $pingc_vars ) && is_array( $pingc_vars ) ) {
 			<div class="pingc-single-desc-body">
 				<?php echo wp_kses_post( $product_desc ); ?>
 			</div>
+		</section>
+	<?php endif; ?>
+
+	<?php if ( ! empty( $settings['enable_reviews'] ) && class_exists( 'PingC_Reviews' ) ) : ?>
+		<?php
+		$pingc_reviews_list = PingC_Reviews::get_approved_reviews( $product_id );
+		$pingc_rsum         = PingC_Reviews::get_rating_summary( $product_id );
+		?>
+		<section id="pingc-reviews" class="pingc-single-desc-card pingc-reviews-sec">
+			<div class="pingc-reviews-head">
+				<h3>
+					<?php esc_html_e( 'Customer Reviews', 'pingcommerce-for-whatsapp' ); ?>
+					<?php if ( $pingc_rsum['count'] > 0 ) : ?>
+						<span class="pingc-stars"><?php echo esc_html( PingC_Reviews::format_stars( $pingc_rsum['avg'] ) ); ?></span>
+						<span class="pingc-muted"><?php echo esc_html( number_format( $pingc_rsum['avg'], 1 ) . ' (' . $pingc_rsum['count'] . ')' ); ?></span>
+					<?php endif; ?>
+				</h3>
+			</div>
+
+			<?php if ( ! empty( $pingc_reviews_list ) ) : ?>
+				<div class="pingc-reviews-list">
+					<?php foreach ( $pingc_reviews_list as $pingc_rev ) : ?>
+						<article class="pingc-review-card">
+							<div class="pingc-review-card__top">
+								<strong><?php echo esc_html( $pingc_rev['author'] ); ?></strong>
+								<?php if ( $pingc_rev['verified'] ) : ?>
+									<span class="pingc-verified-badge">&#10003; <?php esc_html_e( 'Verified Buyer', 'pingcommerce-for-whatsapp' ); ?></span>
+								<?php endif; ?>
+								<span class="pingc-muted pingc-review-date"><?php echo esc_html( $pingc_rev['date'] ); ?></span>
+							</div>
+							<div class="pingc-stars"><?php echo esc_html( PingC_Reviews::format_stars( $pingc_rev['rating'] ) ); ?></div>
+							<p class="pingc-review-card__body"><?php echo esc_html( $pingc_rev['content'] ); ?></p>
+						</article>
+					<?php endforeach; ?>
+				</div>
+			<?php else : ?>
+				<p class="pingc-muted"><?php esc_html_e( 'No reviews yet. Be the first to review this product!', 'pingcommerce-for-whatsapp' ); ?></p>
+			<?php endif; ?>
+
+			<form class="pingc-review-form pingc-js-review-form" data-product-id="<?php echo esc_attr( (string) $product_id ); ?>">
+				<h4><?php esc_html_e( 'Write a Review', 'pingcommerce-for-whatsapp' ); ?></h4>
+				<div class="pingc-star-picker" role="radiogroup" aria-label="<?php esc_attr_e( 'Rating', 'pingcommerce-for-whatsapp' ); ?>">
+					<?php for ( $pingc_s = 1; $pingc_s <= 5; $pingc_s++ ) : ?>
+						<button type="button" class="pingc-star-btn <?php echo $pingc_s <= 5 ? 'is-active' : ''; ?>" data-rating="<?php echo esc_attr( (string) $pingc_s ); ?>" aria-label="<?php echo esc_attr( (string) $pingc_s ); ?>">&#9733;</button>
+					<?php endfor; ?>
+					<input type="hidden" name="rating" value="5" />
+				</div>
+				<div class="pingc-review-row">
+					<input type="text" name="author_name" class="pingc-input" placeholder="<?php esc_attr_e( 'Your Name *', 'pingcommerce-for-whatsapp' ); ?>" required />
+					<input type="text" name="phone" class="pingc-input" placeholder="<?php esc_attr_e( 'Order Phone (for Verified Buyer badge)', 'pingcommerce-for-whatsapp' ); ?>" />
+				</div>
+				<textarea name="comment" rows="3" class="pingc-input" placeholder="<?php esc_attr_e( 'Share your experience with this product... *', 'pingcommerce-for-whatsapp' ); ?>" required></textarea>
+				<div style="display:none;" aria-hidden="true">
+					<input type="text" name="pingc_hp_website" tabindex="-1" autocomplete="off" />
+				</div>
+				<button type="submit" class="pingc-btn pingc-btn--primary"><?php esc_html_e( 'Submit Review', 'pingcommerce-for-whatsapp' ); ?></button>
+				<p class="pingc-review-msg" hidden></p>
+			</form>
 		</section>
 	<?php endif; ?>
 

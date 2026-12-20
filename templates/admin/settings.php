@@ -329,6 +329,17 @@ $pingc_saved = isset( $_GET['updated'] ) && '1' === $_GET['updated'];
 					<div class="pingc-field pingc-field--check">
 						<label><input type="checkbox" name="card_show_excerpt" value="1" <?php checked( (int) $settings['card_show_excerpt'], 1 ); ?> /> <?php esc_html_e( 'Show short description on product cards', 'pingcommerce-for-whatsapp' ); ?></label>
 					</div>
+					<hr style="border:0;border-top:1px solid var(--pc-border);margin:8px 0;" />
+					<h2 class="pingc-card__title"><?php esc_html_e( 'Storefront UX Features', 'pingcommerce-for-whatsapp' ); ?></h2>
+					<div class="pingc-field pingc-field--check">
+						<label><input type="checkbox" name="enable_live_search" value="1" <?php checked( (int) $settings['enable_live_search'], 1 ); ?> /> <?php esc_html_e( 'Enable Live Search dropdown (instant results while typing)', 'pingcommerce-for-whatsapp' ); ?></label>
+					</div>
+					<div class="pingc-field pingc-field--check">
+						<label><input type="checkbox" name="enable_wishlist" value="1" <?php checked( (int) $settings['enable_wishlist'], 1 ); ?> /> <?php esc_html_e( 'Enable Wishlist / Saved Items (heart toggle + slide-out drawer)', 'pingcommerce-for-whatsapp' ); ?></label>
+					</div>
+					<div class="pingc-field pingc-field--check">
+						<label><input type="checkbox" name="enable_reviews" value="1" <?php checked( (int) $settings['enable_reviews'], 1 ); ?> /> <?php esc_html_e( 'Enable Product Reviews & Star Ratings (with Verified Buyer badge)', 'pingcommerce-for-whatsapp' ); ?></label>
+					</div>
 
 				<?php elseif ( 'elementor' === $sub_tab ) : ?>
 					<h2 class="pingc-card__title"><?php esc_html_e( 'Elementor Templates & Theme Builder', 'pingcommerce-for-whatsapp' ); ?></h2>

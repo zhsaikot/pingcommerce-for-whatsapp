@@ -29,12 +29,22 @@ if ( ! defined( 'ABSPATH' ) ) {
 		</div>
 
 		<div class="pingc-store-bar__controls">
-			<input type="search" id="pingc-store-search" class="pingc-input" placeholder="<?php esc_attr_e( 'Search products...', 'pingcommerce-for-whatsapp' ); ?>" />
+			<div class="pingc-search-wrap" data-limit="6">
+				<input type="search" id="pingc-store-search" class="pingc-input <?php echo ! empty( $settings['enable_live_search'] ) ? 'pingc-js-live-search' : ''; ?>" placeholder="<?php esc_attr_e( 'Search products...', 'pingcommerce-for-whatsapp' ); ?>" autocomplete="off" />
+				<?php if ( ! empty( $settings['enable_live_search'] ) ) : ?>
+					<div class="pingc-search-dropdown" hidden></div>
+				<?php endif; ?>
+			</div>
 			<select id="pingc-store-sort" class="pingc-input">
 				<option value="default"><?php esc_html_e( 'Sort: Default', 'pingcommerce-for-whatsapp' ); ?></option>
 				<option value="price-asc"><?php esc_html_e( 'Price: Low to High', 'pingcommerce-for-whatsapp' ); ?></option>
 				<option value="price-desc"><?php esc_html_e( 'Price: High to Low', 'pingcommerce-for-whatsapp' ); ?></option>
 			</select>
+			<?php if ( ! empty( $settings['enable_wishlist'] ) ) : ?>
+				<button type="button" class="pingc-btn pingc-btn--outline pingc-js-open-wishlist" aria-label="<?php esc_attr_e( 'Saved Items', 'pingcommerce-for-whatsapp' ); ?>">
+					&#9825; (<span class="pingc-wishlist-count">0</span>)
+				</button>
+			<?php endif; ?>
 			<button type="button" id="pingc-open-cart-btn" class="pingc-btn pingc-btn--primary">
 				<?php esc_html_e( 'Cart', 'pingcommerce-for-whatsapp' ); ?> (<span id="pingc-cart-count">0</span>)
 			</button>
@@ -62,16 +72,30 @@ if ( ! defined( 'ABSPATH' ) ) {
 				$pingc_excerpt    = wp_trim_words( wp_strip_all_tags( $pingc_p->post_excerpt ? $pingc_p->post_excerpt : $pingc_p->post_content ), 12 );
 				?>
 				<article class="pingc-card" data-title="<?php echo esc_attr( strtolower( $pingc_p->post_title ) ); ?>" data-cats="<?php echo esc_attr( $pingc_cat_slugs ); ?>" data-price="<?php echo esc_attr( (string) $pingc_active_prc ); ?>">
-					<a href="<?php echo esc_url( get_permalink( $pingc_pid ) ); ?>" class="pingc-card__media">
-						<?php if ( $pingc_thumb ) : ?>
-							<img src="<?php echo esc_url( $pingc_thumb ); ?>" alt="<?php echo esc_attr( $pingc_p->post_title ); ?>" loading="lazy" />
-						<?php else : ?>
-							<div class="pingc-card__placeholder"><?php echo esc_html( mb_substr( $pingc_p->post_title, 0, 1 ) ); ?></div>
+					<div class="pingc-card__media-wrap">
+						<a href="<?php echo esc_url( get_permalink( $pingc_pid ) ); ?>" class="pingc-card__media">
+							<?php if ( $pingc_thumb ) : ?>
+								<img src="<?php echo esc_url( $pingc_thumb ); ?>" alt="<?php echo esc_attr( $pingc_p->post_title ); ?>" loading="lazy" />
+							<?php else : ?>
+								<div class="pingc-card__placeholder"><?php echo esc_html( mb_substr( $pingc_p->post_title, 0, 1 ) ); ?></div>
+							<?php endif; ?>
+							<?php if ( ! empty( $settings['card_show_stock'] ) && $pingc_stock <= 0 ) : ?>
+								<span class="pingc-stock-badge is-out"><?php esc_html_e( 'Out of Stock', 'pingcommerce-for-whatsapp' ); ?></span>
+							<?php endif; ?>
+						</a>
+						<?php if ( ! empty( $settings['enable_wishlist'] ) ) : ?>
+							<button type="button"
+								class="pingc-wishlist-btn pingc-wishlist-btn--card pingc-js-wishlist-toggle"
+								aria-label="<?php esc_attr_e( 'Save to wishlist', 'pingcommerce-for-whatsapp' ); ?>"
+								data-id="<?php echo esc_attr( (string) $pingc_pid ); ?>"
+								data-title="<?php echo esc_attr( $pingc_p->post_title ); ?>"
+								data-price="<?php echo esc_attr( (string) $pingc_active_prc ); ?>"
+								data-url="<?php echo esc_url( get_permalink( $pingc_pid ) ); ?>"
+								data-thumb="<?php echo esc_url( $pingc_thumb ? $pingc_thumb : '' ); ?>">
+								<span aria-hidden="true">&#9825;</span>
+							</button>
 						<?php endif; ?>
-						<?php if ( ! empty( $settings['card_show_stock'] ) && $pingc_stock <= 0 ) : ?>
-							<span class="pingc-stock-badge is-out"><?php esc_html_e( 'Out of Stock', 'pingcommerce-for-whatsapp' ); ?></span>
-						<?php endif; ?>
-					</a>
+					</div>
 
 					<div class="pingc-card__body">
 						<?php if ( ! empty( $settings['card_show_category'] ) && '' !== $pingc_cat_name ) : ?>

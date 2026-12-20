@@ -131,6 +131,9 @@ class PingC_Activator {
 			'coupons'                       => array(),
 			'elementor_single_template_id'  => 0,
 			'elementor_archive_template_id' => 0,
+			'enable_live_search'            => 1,
+			'enable_wishlist'               => 1,
+			'enable_reviews'                => 1,
 			'delete_data_on_uninstall'      => 0,
 		);
 	}

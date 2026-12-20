@@ -433,7 +433,7 @@ class PingC_Admin_Menu {
 			'whatsapp'   => array( 'floating_wa_enabled' ),
 			'payments'   => array( 'cod_enabled', 'bkash_enabled', 'nagad_enabled', 'bank_enabled' ),
 			'shop_hours' => array( 'shop_hours_enabled' ),
-			'appearance' => array( 'card_show_category', 'card_show_stock', 'card_show_excerpt' ),
+			'appearance' => array( 'card_show_category', 'card_show_stock', 'card_show_excerpt', 'enable_live_search', 'enable_wishlist', 'enable_reviews' ),
 		);
 		if ( isset( $checkbox_map[ $tab ] ) ) {
 			foreach ( $checkbox_map[ $tab ] as $cb ) {

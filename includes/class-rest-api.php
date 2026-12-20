@@ -95,6 +95,77 @@ class PingC_REST_API {
 				'permission_callback' => array( __CLASS__, 'admin_permission' ),
 			)
 		);
+
+		register_rest_route(
+			'pingc/v1',
+			'/search',
+			array(
+				'methods'             => WP_REST_Server::READABLE,
+				'callback'            => array( __CLASS__, 'live_search' ),
+				'permission_callback' => '__return_true',
+			)
+		);
+
+		register_rest_route(
+			'pingc/v1',
+			'/reviews',
+			array(
+				'methods'             => WP_REST_Server::CREATABLE,
+				'callback'            => array( 'PingC_Reviews', 'submit_review' ),
+				'permission_callback' => '__return_true',
+			)
+		);
+	}
+
+	/**
+	 * Live product search endpoint for instant autocomplete dropdown.
+	 *
+	 * @param WP_REST_Request $request Request object.
+	 * @return WP_REST_Response
+	 */
+	public static function live_search( $request ) {
+		$q     = sanitize_text_field( (string) $request->get_param( 'q' ) );
+		$limit = absint( $request->get_param( 'limit' ) );
+		if ( $limit < 1 || $limit > 10 ) {
+			$limit = 6;
+		}
+		if ( strlen( $q ) < 1 ) {
+			return rest_ensure_response( array() );
+		}
+
+		$query = new WP_Query(
+			array(
+				'post_type'      => 'pingc_product',
+				'post_status'    => 'publish',
+				's'              => $q,
+				'posts_per_page' => $limit,
+				'no_found_rows'  => true,
+			)
+		);
+
+		$results = array();
+		foreach ( $query->posts as $p ) {
+			$price    = (float) get_post_meta( $p->ID, '_pingc_price', true );
+			$sale     = get_post_meta( $p->ID, '_pingc_sale_price', true );
+			$active   = ( '' !== $sale && (float) $sale > 0 && $price > (float) $sale ) ? (float) $sale : $price;
+			$stock    = (int) get_post_meta( $p->ID, '_pingc_stock', true );
+			$terms    = wp_get_post_terms( $p->ID, 'pingc_category', array( 'fields' => 'names' ) );
+			$cat_name = ( ! is_wp_error( $terms ) && ! empty( $terms ) ) ? $terms[0] : '';
+			$thumb    = get_the_post_thumbnail_url( $p->ID, 'thumbnail' );
+
+			$results[] = array(
+				'id'        => (int) $p->ID,
+				'title'     => (string) $p->post_title,
+				'url'       => esc_url_raw( get_permalink( $p->ID ) ),
+				'thumb'     => $thumb ? esc_url_raw( $thumb ) : '',
+				'price'     => $active,
+				'price_fmt' => pingc_format_price( $active ),
+				'category'  => (string) $cat_name,
+				'in_stock'  => ( $stock > 0 ),
+			);
+		}
+
+		return rest_ensure_response( $results );
 	}
 
 	/**

@@ -31,6 +31,7 @@ require_once PINGC_PLUGIN_DIR . 'includes/class-cpt.php';
 require_once PINGC_PLUGIN_DIR . 'includes/class-order-manager.php';
 require_once PINGC_PLUGIN_DIR . 'includes/class-demo-importer.php';
 require_once PINGC_PLUGIN_DIR . 'includes/class-rest-api.php';
+require_once PINGC_PLUGIN_DIR . 'includes/class-reviews.php';
 require_once PINGC_PLUGIN_DIR . 'includes/class-admin-menu.php';
 require_once PINGC_PLUGIN_DIR . 'includes/class-frontend.php';
 
@@ -44,6 +45,7 @@ register_activation_hook( __FILE__, array( 'PingC_Activator', 'activate' ) );
 function pingc_init_plugin() {
 	PingC_CPT::init();
 	PingC_REST_API::init();
+	PingC_Reviews::init();
 	PingC_Admin_Menu::init();
 	PingC_Frontend::init();
 
