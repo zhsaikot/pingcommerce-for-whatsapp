@@ -146,6 +146,20 @@ class PingC_Reviews {
 
 		$items = array();
 		foreach ( $comments as $c ) {
+			$img_ids  = get_comment_meta( $c->comment_ID, '_pingc_review_images', true );
+			$img_urls = array();
+			if ( is_array( $img_ids ) ) {
+				foreach ( $img_ids as $aid ) {
+					$thumb = wp_get_attachment_image_url( absint( $aid ), 'thumbnail' );
+					$full  = wp_get_attachment_image_url( absint( $aid ), 'large' );
+					if ( $thumb && $full ) {
+						$img_urls[] = array(
+							'thumb' => $thumb,
+							'full'  => $full,
+						);
+					}
+				}
+			}
 			$items[] = array(
 				'id'       => (int) $c->comment_ID,
 				'author'   => (string) $c->comment_author,
@@ -153,6 +167,7 @@ class PingC_Reviews {
 				'date'     => mysql2date( get_option( 'date_format' ), $c->comment_date ),
 				'rating'   => max( 1, min( 5, (int) get_comment_meta( $c->comment_ID, '_pingc_rating', true ) ) ),
 				'verified' => ( '1' === (string) get_comment_meta( $c->comment_ID, '_pingc_verified_buyer', true ) ),
+				'images'   => $img_urls,
 			);
 		}
 		return $items;
@@ -269,6 +284,15 @@ class PingC_Reviews {
 		add_comment_meta( $comment_id, '_pingc_reviewer_phone', $phone, true );
 		add_comment_meta( $comment_id, '_pingc_verified_buyer', $verified ? '1' : '0', true );
 
+		// Handle optional review photo uploads (max 3 images, JPG/PNG/WebP, 2MB each).
+		$files = $request->get_file_params();
+		if ( ! empty( $files['review_images'] ) && is_array( $files['review_images'] ) ) {
+			$uploaded_ids = self::handle_review_uploads( $files['review_images'], $product_id );
+			if ( ! empty( $uploaded_ids ) ) {
+				add_comment_meta( $comment_id, '_pingc_review_images', $uploaded_ids, true );
+			}
+		}
+
 		set_transient( $rate_key, $hits + 1, 15 * MINUTE_IN_SECONDS );
 
 		return rest_ensure_response(
@@ -278,6 +302,93 @@ class PingC_Reviews {
 				'message'  => __( 'Thank you! Your review has been submitted and is awaiting approval.', 'pingcommerce-for-whatsapp' ),
 			)
 		);
+	}
+
+	/**
+	 * Safely validate and store up to 3 review photos in WordPress Media Library.
+	 *
+	 * @param array $file_group Normalized $_FILES['review_images'] array.
+	 * @param int   $product_id Parent product post ID.
+	 * @return array<int> Uploaded attachment IDs.
+	 */
+	private static function handle_review_uploads( $file_group, $product_id ) {
+		require_once ABSPATH . 'wp-admin/includes/file.php';
+		require_once ABSPATH . 'wp-admin/includes/image.php';
+		require_once ABSPATH . 'wp-admin/includes/media.php';
+
+		$allowed_mimes = array(
+			'jpg|jpeg' => 'image/jpeg',
+			'png'      => 'image/png',
+			'webp'     => 'image/webp',
+		);
+		$max_bytes = 2 * 1024 * 1024;
+		$max_count = 3;
+		$ids       = array();
+
+		// Support both single file and multi-file array formats.
+		$names = isset( $file_group['name'] ) ? (array) $file_group['name'] : array();
+		$types = isset( $file_group['type'] ) ? (array) $file_group['type'] : array();
+		$tmps  = isset( $file_group['tmp_name'] ) ? (array) $file_group['tmp_name'] : array();
+		$errs  = isset( $file_group['error'] ) ? (array) $file_group['error'] : array();
+		$sizes = isset( $file_group['size'] ) ? (array) $file_group['size'] : array();
+
+		$count = min( count( $names ), $max_count );
+		for ( $i = 0; $i < $count; $i++ ) {
+			if ( empty( $names[ $i ] ) || empty( $tmps[ $i ] ) ) {
+				continue;
+			}
+			if ( ! isset( $errs[ $i ] ) || UPLOAD_ERR_OK !== (int) $errs[ $i ] ) {
+				continue;
+			}
+			if ( isset( $sizes[ $i ] ) && (int) $sizes[ $i ] > $max_bytes ) {
+				continue;
+			}
+
+			$single = array(
+				'name'     => sanitize_file_name( (string) $names[ $i ] ),
+				'type'     => isset( $types[ $i ] ) ? (string) $types[ $i ] : '',
+				'tmp_name' => (string) $tmps[ $i ],
+				'error'    => (int) $errs[ $i ],
+				'size'     => isset( $sizes[ $i ] ) ? (int) $sizes[ $i ] : 0,
+			);
+
+			$checked = wp_check_filetype_and_ext( $single['tmp_name'], $single['name'], $allowed_mimes );
+			if ( empty( $checked['ext'] ) || empty( $checked['type'] ) ) {
+				continue;
+			}
+
+			$move = wp_handle_upload(
+				$single,
+				array(
+					'test_form' => false,
+					'mimes'     => $allowed_mimes,
+				)
+			);
+			if ( ! empty( $move['error'] ) || empty( $move['file'] ) ) {
+				continue;
+			}
+
+			$attachment_id = wp_insert_attachment(
+				array(
+					'post_mime_type' => $move['type'],
+					'post_title'     => sanitize_file_name( pathinfo( $single['name'], PATHINFO_FILENAME ) ),
+					'post_content'   => '',
+					'post_status'    => 'inherit',
+				),
+				$move['file'],
+				absint( $product_id )
+			);
+
+			if ( ! is_wp_error( $attachment_id ) && $attachment_id > 0 ) {
+				$meta = wp_generate_attachment_metadata( $attachment_id, $move['file'] );
+				if ( is_array( $meta ) ) {
+					wp_update_attachment_metadata( $attachment_id, $meta );
+				}
+				$ids[] = (int) $attachment_id;
+			}
+		}
+
+		return $ids;
 	}
 
 	/**
@@ -312,6 +423,18 @@ class PingC_Reviews {
 		echo esc_html( str_repeat( '★', $rating ) . str_repeat( '☆', 5 - $rating ) );
 		if ( $verified ) {
 			echo '<br /><span style="display:inline-block;margin-top:3px;padding:1px 6px;border-radius:999px;background:#e8f7ef;color:#087d50;font-size:11px;font-weight:600;">' . esc_html__( 'Verified Buyer', 'pingcommerce-for-whatsapp' ) . '</span>';
+		}
+		$img_ids = get_comment_meta( $comment_id, '_pingc_review_images', true );
+		if ( is_array( $img_ids ) && ! empty( $img_ids ) ) {
+			echo '<div style="display:flex;gap:4px;margin-top:6px;flex-wrap:wrap;">';
+			foreach ( $img_ids as $aid ) {
+				$thumb = wp_get_attachment_image_url( absint( $aid ), 'thumbnail' );
+				$full  = wp_get_attachment_image_url( absint( $aid ), 'large' );
+				if ( $thumb && $full ) {
+					echo '<a href="' . esc_url( $full ) . '" target="_blank" rel="noopener"><img src="' . esc_url( $thumb ) . '" alt="" style="width:36px;height:36px;border-radius:6px;object-fit:cover;border:1px solid #dcdcde;" /></a>';
+				}
+			}
+			echo '</div>';
 		}
 	}
 

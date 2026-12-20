@@ -283,6 +283,15 @@ if ( ! empty( $pingc_vars ) && is_array( $pingc_vars ) ) {
 							</div>
 							<div class="pingc-stars"><?php echo esc_html( PingC_Reviews::format_stars( $pingc_rev['rating'] ) ); ?></div>
 							<p class="pingc-review-card__body"><?php echo esc_html( $pingc_rev['content'] ); ?></p>
+							<?php if ( ! empty( $pingc_rev['images'] ) ) : ?>
+								<div class="pingc-review-photos">
+									<?php foreach ( $pingc_rev['images'] as $pingc_rimg ) : ?>
+										<a href="<?php echo esc_url( $pingc_rimg['full'] ); ?>" target="_blank" rel="noopener">
+											<img src="<?php echo esc_url( $pingc_rimg['thumb'] ); ?>" alt="" loading="lazy" />
+										</a>
+									<?php endforeach; ?>
+								</div>
+							<?php endif; ?>
 						</article>
 					<?php endforeach; ?>
 				</div>
@@ -303,6 +312,13 @@ if ( ! empty( $pingc_vars ) && is_array( $pingc_vars ) ) {
 					<input type="text" name="phone" class="pingc-input" placeholder="<?php esc_attr_e( 'Order Phone (for Verified Buyer badge)', 'pingcommerce-for-whatsapp' ); ?>" />
 				</div>
 				<textarea name="comment" rows="3" class="pingc-input" placeholder="<?php esc_attr_e( 'Share your experience with this product... *', 'pingcommerce-for-whatsapp' ); ?>" required></textarea>
+				<div class="pingc-review-upload">
+					<label class="pingc-review-upload__label">
+						<span><?php esc_html_e( 'Attach Photos (optional, up to 3, max 2MB each)', 'pingcommerce-for-whatsapp' ); ?></span>
+						<input type="file" name="review_images[]" class="pingc-js-review-files" accept="image/jpeg,image/png,image/webp" multiple />
+					</label>
+					<div class="pingc-review-previews" hidden></div>
+				</div>
 				<div style="display:none;" aria-hidden="true">
 					<input type="text" name="pingc_hp_website" tabindex="-1" autocomplete="off" />
 				</div>

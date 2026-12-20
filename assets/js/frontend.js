@@ -992,26 +992,39 @@
 				});
 			});
 
+			var fileInput = rform.querySelector('.pingc-js-review-files');
+			var previewsEl = rform.querySelector('.pingc-review-previews');
+			if (fileInput && previewsEl) {
+				fileInput.addEventListener('change', function () {
+					previewsEl.textContent = '';
+					var selected = Array.prototype.slice.call(fileInput.files || []).slice(0, 3);
+					if (selected.length === 0) {
+						previewsEl.setAttribute('hidden', 'hidden');
+						return;
+					}
+					selected.forEach(function (file) {
+						var im = document.createElement('img');
+						im.src = URL.createObjectURL(file);
+						im.alt = '';
+						previewsEl.appendChild(im);
+					});
+					previewsEl.removeAttribute('hidden');
+				});
+			}
+
 			rform.addEventListener('submit', function (e) {
 				e.preventDefault();
 				var msgEl = rform.querySelector('.pingc-review-msg');
 				var btn = rform.querySelector('button[type="submit"]');
 				var fd = new FormData(rform);
+				fd.append('product_id', String(parseInt(rform.getAttribute('data-product-id'), 10)));
 				if (btn) {
 					btn.disabled = true;
 					btn.textContent = (pingcStore.i18n && pingcStore.i18n.reviewSaving) || 'Submitting...';
 				}
 				fetch(pingcStore.restUrl + '/reviews', {
 					method: 'POST',
-					headers: { 'Content-Type': 'application/json' },
-					body: JSON.stringify({
-						product_id: parseInt(rform.getAttribute('data-product-id'), 10),
-						rating: parseInt(fd.get('rating') || '5', 10),
-						author_name: fd.get('author_name'),
-						phone: fd.get('phone'),
-						comment: fd.get('comment'),
-						pingc_hp_website: fd.get('pingc_hp_website'),
-					}),
+					body: fd,
 				})
 					.then(function (r) { return r.json().then(function (d) { return { ok: r.ok, data: d }; }); })
 					.then(function (res) {
@@ -1024,7 +1037,13 @@
 							msgEl.className = 'pingc-review-msg ' + (res.ok ? 'is-ok' : 'is-err');
 							msgEl.removeAttribute('hidden');
 						}
-						if (res.ok) { rform.reset(); }
+						if (res.ok) {
+							rform.reset();
+							if (previewsEl) {
+								previewsEl.textContent = '';
+								previewsEl.setAttribute('hidden', 'hidden');
+							}
+						}
 					})
 					.catch(function () {
 						if (btn) {
