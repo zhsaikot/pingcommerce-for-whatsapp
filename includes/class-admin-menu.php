@@ -21,6 +21,8 @@ class PingC_Admin_Menu {
 	 */
 	public static function init() {
 		add_action( 'admin_menu', array( __CLASS__, 'register_menus' ) );
+		add_filter( 'parent_file', array( __CLASS__, 'highlight_parent_menu' ) );
+		add_filter( 'submenu_file', array( __CLASS__, 'highlight_submenu' ) );
 		add_action( 'admin_head', array( __CLASS__, 'menu_icon_styles' ) );
 		add_action( 'wp_dashboard_setup', array( __CLASS__, 'register_dashboard_widget' ) );
 		add_action( 'admin_notices', array( __CLASS__, 'render_dashboard_notices' ) );
@@ -90,6 +92,14 @@ class PingC_Admin_Menu {
 
 		add_submenu_page(
 			'pingc-overview',
+			__( 'Categories', 'pingcommerce-for-whatsapp' ),
+			__( 'Categories', 'pingcommerce-for-whatsapp' ),
+			'manage_options',
+			'edit-tags.php?taxonomy=pingc_category&post_type=pingc_product'
+		);
+
+		add_submenu_page(
+			'pingc-overview',
 			__( 'Settings', 'pingcommerce-for-whatsapp' ),
 			__( 'Settings', 'pingcommerce-for-whatsapp' ),
 			'manage_options',
@@ -105,6 +115,37 @@ class PingC_Admin_Menu {
 			'pingc-invoice',
 			array( __CLASS__, 'render_invoice' )
 		);
+	}
+
+	/**
+	 * Keep the PingCommerce top-level menu active on Products and Categories screens.
+	 *
+	 * @param string $parent_file Current parent menu file.
+	 * @return string
+	 */
+	public static function highlight_parent_menu( $parent_file ) {
+		global $current_screen;
+		if ( $current_screen && ( 'pingc_product' === $current_screen->post_type || 'pingc_category' === $current_screen->taxonomy ) ) {
+			return 'pingc-overview';
+		}
+		return $parent_file;
+	}
+
+	/**
+	 * Highlight Categories or Products submenu accurately.
+	 *
+	 * @param string|null $submenu_file Current submenu file.
+	 * @return string|null
+	 */
+	public static function highlight_submenu( $submenu_file ) {
+		global $current_screen;
+		if ( $current_screen && 'pingc_category' === $current_screen->taxonomy ) {
+			return 'edit-tags.php?taxonomy=pingc_category&post_type=pingc_product';
+		}
+		if ( $current_screen && 'pingc_product' === $current_screen->post_type ) {
+			return 'edit.php?post_type=pingc_product';
+		}
+		return $submenu_file;
 	}
 
 	/**

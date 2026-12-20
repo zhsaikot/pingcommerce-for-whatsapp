@@ -18,11 +18,15 @@ $pingc_nav_items = array(
 		'label' => __( 'Orders', 'pingcommerce-for-whatsapp' ),
 		'url'   => admin_url( 'admin.php?page=pingc-orders' ),
 	),
-	'products' => array(
+	'products'   => array(
 		'label' => __( 'Products', 'pingcommerce-for-whatsapp' ),
 		'url'   => admin_url( 'edit.php?post_type=pingc_product' ),
 	),
-	'settings' => array(
+	'categories' => array(
+		'label' => __( 'Categories', 'pingcommerce-for-whatsapp' ),
+		'url'   => admin_url( 'edit-tags.php?taxonomy=pingc_category&post_type=pingc_product' ),
+	),
+	'settings'   => array(
 		'label' => __( 'Settings', 'pingcommerce-for-whatsapp' ),
 		'url'   => admin_url( 'admin.php?page=pingc-settings' ),
 	),
