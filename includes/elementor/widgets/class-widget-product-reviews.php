@@ -136,6 +136,25 @@ class PingC_Widget_Product_Reviews extends PingC_Elementor_Widget_Base {
 										<?php endforeach; ?>
 									</div>
 								<?php endif; ?>
+								<?php if ( ! empty( $rev['replies'] ) ) : ?>
+									<div class="pingc-review-replies">
+										<?php foreach ( $rev['replies'] as $rep ) : ?>
+											<div class="pingc-review-reply">
+												<div class="pingc-review-reply__top">
+													<span class="pingc-reply-arrow" aria-hidden="true">&#8627;</span>
+													<strong><?php echo esc_html( $rep['author'] ); ?></strong>
+													<?php if ( $rep['is_admin'] ) : ?>
+														<span class="pingc-reply-badge"><?php esc_html_e( 'Store Reply', 'pingcommerce-for-whatsapp' ); ?></span>
+													<?php else : ?>
+														<span class="pingc-reply-badge is-user"><?php esc_html_e( 'Reply', 'pingcommerce-for-whatsapp' ); ?></span>
+													<?php endif; ?>
+													<span class="pingc-muted pingc-review-date"><?php echo esc_html( $rep['date'] ); ?></span>
+												</div>
+												<p class="pingc-review-reply__body"><?php echo esc_html( $rep['content'] ); ?></p>
+											</div>
+										<?php endforeach; ?>
+									</div>
+								<?php endif; ?>
 							</article>
 						<?php endforeach; ?>
 					</div>

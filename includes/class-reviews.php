@@ -160,6 +160,25 @@ class PingC_Reviews {
 					}
 				}
 			}
+			$reply_rows = get_comments(
+				array(
+					'parent'  => $c->comment_ID,
+					'status'  => 'approve',
+					'orderby' => 'comment_date_gmt',
+					'order'   => 'ASC',
+				)
+			);
+			$replies    = array();
+			foreach ( $reply_rows as $r ) {
+				$is_admin  = ( (int) $r->user_id > 0 && user_can( (int) $r->user_id, 'manage_options' ) );
+				$replies[] = array(
+					'id'       => (int) $r->comment_ID,
+					'author'   => (string) $r->comment_author,
+					'content'  => (string) $r->comment_content,
+					'date'     => mysql2date( get_option( 'date_format' ), $r->comment_date ),
+					'is_admin' => $is_admin,
+				);
+			}
 			$items[] = array(
 				'id'       => (int) $c->comment_ID,
 				'author'   => (string) $c->comment_author,
@@ -168,6 +187,7 @@ class PingC_Reviews {
 				'rating'   => max( 1, min( 5, (int) get_comment_meta( $c->comment_ID, '_pingc_rating', true ) ) ),
 				'verified' => ( '1' === (string) get_comment_meta( $c->comment_ID, '_pingc_verified_buyer', true ) ),
 				'images'   => $img_urls,
+				'replies'  => $replies,
 			);
 		}
 		return $items;
