@@ -108,6 +108,26 @@ class PingC_REST_API {
 
 		register_rest_route(
 			'pingc/v1',
+			'/quote',
+			array(
+				'methods'             => WP_REST_Server::CREATABLE,
+				'callback'            => array( __CLASS__, 'quote_cart' ),
+				'permission_callback' => '__return_true',
+			)
+		);
+
+		register_rest_route(
+			'pingc/v1',
+			'/orders/(?P<id>\d+)/payment-status',
+			array(
+				'methods'             => WP_REST_Server::CREATABLE,
+				'callback'            => array( __CLASS__, 'update_payment_status' ),
+				'permission_callback' => array( __CLASS__, 'admin_permission' ),
+			)
+		);
+
+		register_rest_route(
+			'pingc/v1',
 			'/reviews',
 			array(
 				'methods'             => WP_REST_Server::CREATABLE,
@@ -124,7 +144,7 @@ class PingC_REST_API {
 	 * @return WP_REST_Response
 	 */
 	public static function live_search( $request ) {
-		$q     = sanitize_text_field( (string) $request->get_param( 'q' ) );
+		$q = substr( sanitize_text_field( (string) $request->get_param( 'q' ) ), 0, 80 );
 		$limit = absint( $request->get_param( 'limit' ) );
 		if ( $limit < 1 || $limit > 10 ) {
 			$limit = 6;
@@ -145,9 +165,8 @@ class PingC_REST_API {
 
 		$results = array();
 		foreach ( $query->posts as $p ) {
-			$price    = (float) get_post_meta( $p->ID, '_pingc_price', true );
-			$sale     = get_post_meta( $p->ID, '_pingc_sale_price', true );
-			$active   = ( '' !== $sale && (float) $sale > 0 && $price > (float) $sale ) ? (float) $sale : $price;
+			$pricing  = PingC_Pricing_Service::get_product_base_pricing( $p->ID );
+			$active   = $pricing['active'];
 			$stock    = (int) get_post_meta( $p->ID, '_pingc_stock', true );
 			$terms    = wp_get_post_terms( $p->ID, 'pingc_category', array( 'fields' => 'names' ) );
 			$cat_name = ( ! is_wp_error( $terms ) && ! empty( $terms ) ) ? $terms[0] : '';
@@ -183,6 +202,35 @@ class PingC_REST_API {
 	 * @param WP_REST_Request $request Request object.
 	 * @return WP_REST_Response|WP_Error
 	 */
+	/**
+	 * Authoritative server-side cart quote endpoint (P0-06).
+	 *
+	 * @param WP_REST_Request $request Request object.
+	 * @return WP_REST_Response|WP_Error
+	 */
+	public static function quote_cart( $request ) {
+		$params = $request->get_json_params();
+		if ( ! is_array( $params ) ) {
+			$params = $request->get_params();
+		}
+
+		$items           = isset( $params['items'] ) && is_array( $params['items'] ) ? $params['items'] : array();
+		$delivery_method = isset( $params['delivery_method'] ) && is_scalar( $params['delivery_method'] ) ? sanitize_key( (string) $params['delivery_method'] ) : 'inside_dhaka';
+		$coupon_code     = isset( $params['coupon_code'] ) && is_scalar( $params['coupon_code'] ) ? substr( sanitize_text_field( (string) $params['coupon_code'] ), 0, 50 ) : '';
+
+		$quote = PingC_Pricing_Service::quote_cart( $items, $delivery_method, $coupon_code );
+		if ( is_wp_error( $quote ) ) {
+			return $quote;
+		}
+		return rest_ensure_response( $quote );
+	}
+
+	/**
+	 * Handle guest checkout POST with shared validation, attempt-based rate limiting, and idempotency.
+	 *
+	 * @param WP_REST_Request $request Request object.
+	 * @return WP_REST_Response|WP_Error
+	 */
 	public static function create_order( $request ) {
 		$params = $request->get_json_params();
 		if ( ! is_array( $params ) ) {
@@ -194,59 +242,32 @@ class PingC_REST_API {
 			return new WP_Error( 'spam_detected', __( 'Invalid submission.', 'pingcommerce-for-whatsapp' ), array( 'status' => 400 ) );
 		}
 
-		// IP rate limit: max 5 orders per 15 minutes.
-		$ip        = isset( $_SERVER['REMOTE_ADDR'] ) ? sanitize_text_field( wp_unslash( $_SERVER['REMOTE_ADDR'] ) ) : 'unknown';
-		$rate_key  = 'pingc_rl_' . md5( $ip );
-		$attempts  = (int) get_transient( $rate_key );
-		if ( $attempts >= 5 ) {
-			return new WP_Error( 'rate_limited', __( 'Too many orders from your connection. Please wait 15 minutes.', 'pingcommerce-for-whatsapp' ), array( 'status' => 429 ) );
+		// Count ALL checkout attempts (not only successful orders) with Retry-After header (P1-03).
+		$ip       = isset( $_SERVER['REMOTE_ADDR'] ) ? sanitize_text_field( wp_unslash( $_SERVER['REMOTE_ADDR'] ) ) : 'unknown';
+		$rate_key = 'pingc_rl_' . md5( $ip );
+		$attempts = (int) get_transient( $rate_key );
+		if ( $attempts >= 10 ) {
+			$resp = new WP_REST_Response(
+				array(
+					'code'    => 'rate_limited',
+					'message' => __( 'Too many checkout attempts from your connection. Please wait 15 minutes.', 'pingcommerce-for-whatsapp' ),
+				),
+				429
+			);
+			$resp->header( 'Retry-After', '900' );
+			return $resp;
+		}
+		set_transient( $rate_key, $attempts + 1, 15 * MINUTE_IN_SECONDS );
+
+		$validated = PingC_Order_Validator::validate( $params, array( 'is_admin' => false ) );
+		if ( is_wp_error( $validated ) ) {
+			return $validated;
 		}
 
-		$name    = isset( $params['customer_name'] ) ? sanitize_text_field( $params['customer_name'] ) : '';
-		$phone   = isset( $params['phone'] ) ? sanitize_text_field( $params['phone'] ) : '';
-		$address = isset( $params['address'] ) ? sanitize_textarea_field( $params['address'] ) : '';
-
-		if ( '' === $name || '' === $phone || '' === $address ) {
-			return new WP_Error( 'missing_fields', __( 'Please fill in your name, phone number, and delivery address.', 'pingcommerce-for-whatsapp' ), array( 'status' => 400 ) );
-		}
-
-		// Phone validation (BD format 01XXXXXXXXX when BDT currency is active).
-		$settings = pingc_get_settings();
-		$digits   = preg_replace( '/[^0-9]/', '', $phone );
-		if ( 'BDT' === $settings['currency'] ) {
-			if ( ! preg_match( '/^(?:88)?01[3-9]\d{8}$/', $digits ) ) {
-				return new WP_Error( 'invalid_phone', __( 'Please enter a valid Bangladesh mobile number (e.g., 017XXXXXXXX).', 'pingcommerce-for-whatsapp' ), array( 'status' => 400 ) );
-			}
-		} elseif ( strlen( $digits ) < 7 || strlen( $digits ) > 15 ) {
-			return new WP_Error( 'invalid_phone', __( 'Please enter a valid phone number.', 'pingcommerce-for-whatsapp' ), array( 'status' => 400 ) );
-		}
-
-		$payment_method = isset( $params['payment_method'] ) ? sanitize_key( $params['payment_method'] ) : 'cod';
-		$trxid          = isset( $params['trxid'] ) ? sanitize_text_field( $params['trxid'] ) : '';
-		if ( in_array( $payment_method, array( 'bkash', 'nagad' ), true ) && '' === $trxid ) {
-			return new WP_Error( 'missing_trxid', __( 'Please enter your Transaction ID (TrxID).', 'pingcommerce-for-whatsapp' ), array( 'status' => 400 ) );
-		}
-
-		$result = PingC_Order_Manager::create_order(
-			array(
-				'customer_name'   => $name,
-				'phone'           => $phone,
-				'address'         => $address,
-				'district'        => isset( $params['district'] ) ? sanitize_text_field( $params['district'] ) : '',
-				'delivery_method' => isset( $params['delivery_method'] ) ? sanitize_key( $params['delivery_method'] ) : 'inside_dhaka',
-				'payment_method'  => $payment_method,
-				'trxid'           => $trxid,
-				'order_note'      => isset( $params['order_note'] ) ? sanitize_textarea_field( $params['order_note'] ) : '',
-				'coupon_code'     => isset( $params['coupon_code'] ) ? sanitize_text_field( $params['coupon_code'] ) : '',
-				'items'           => isset( $params['items'] ) && is_array( $params['items'] ) ? $params['items'] : array(),
-			)
-		);
-
+		$result = PingC_Order_Manager::create_order( $validated );
 		if ( is_wp_error( $result ) ) {
 			return $result;
 		}
-
-		set_transient( $rate_key, $attempts + 1, 15 * MINUTE_IN_SECONDS );
 
 		return rest_ensure_response( $result );
 	}
@@ -294,16 +315,41 @@ class PingC_REST_API {
 	public static function update_order_status( $request ) {
 		$order_id = absint( $request['id'] );
 		$params   = $request->get_json_params();
-		$status   = isset( $params['status'] ) ? sanitize_key( $params['status'] ) : '';
+		$status   = isset( $params['status'] ) ? sanitize_key( (string) $params['status'] ) : '';
 
-		if ( ! PingC_Order_Manager::update_status( $order_id, $status ) ) {
-			return new WP_Error( 'update_failed', __( 'Invalid status or order ID.', 'pingcommerce-for-whatsapp' ), array( 'status' => 400 ) );
+		$res = PingC_Order_Manager::update_status( $order_id, $status );
+		if ( is_wp_error( $res ) ) {
+			return $res;
 		}
 
 		return rest_ensure_response(
 			array(
 				'success' => true,
 				'status'  => $status,
+			)
+		);
+	}
+
+	/**
+	 * Update order payment verification status (admin-only).
+	 *
+	 * @param WP_REST_Request $request Request object.
+	 * @return WP_REST_Response|WP_Error
+	 */
+	public static function update_payment_status( $request ) {
+		$order_id       = absint( $request['id'] );
+		$params         = $request->get_json_params();
+		$payment_status = isset( $params['payment_status'] ) ? sanitize_key( (string) $params['payment_status'] ) : '';
+
+		$res = PingC_Order_Manager::update_payment_status( $order_id, $payment_status );
+		if ( is_wp_error( $res ) ) {
+			return $res;
+		}
+
+		return rest_ensure_response(
+			array(
+				'success'        => true,
+				'payment_status' => $payment_status,
 			)
 		);
 	}
@@ -330,13 +376,13 @@ class PingC_REST_API {
 	 */
 	public static function check_coupon( $request ) {
 		$params   = $request->get_json_params();
-		$code     = isset( $params['code'] ) ? sanitize_text_field( $params['code'] ) : '';
-		$subtotal = isset( $params['subtotal'] ) ? max( 0.0, floatval( $params['subtotal'] ) ) : 0.0;
-		$res      = PingC_Order_Manager::resolve_coupon_discount( $code, $subtotal );
+		$code     = isset( $params['code'] ) && is_scalar( $params['code'] ) ? substr( sanitize_text_field( (string) $params['code'] ), 0, 50 ) : '';
+		$subtotal = isset( $params['subtotal'] ) && is_numeric( $params['subtotal'] ) ? max( 0.0, floatval( $params['subtotal'] ) ) : 0.0;
+		$res      = PingC_Pricing_Service::resolve_coupon( $code, $subtotal );
 
 		return rest_ensure_response(
 			array(
-				'valid'        => $res['discount'] > 0,
+				'valid'        => $res['valid'],
 				'code'         => $res['code'],
 				'discount'     => $res['discount'],
 				'discount_fmt' => pingc_format_price( $res['discount'] ),
@@ -365,35 +411,22 @@ class PingC_REST_API {
 			$params = $request->get_params();
 		}
 
-		$name    = isset( $params['customer_name'] ) ? sanitize_text_field( $params['customer_name'] ) : '';
-		$phone   = isset( $params['phone'] ) ? sanitize_text_field( $params['phone'] ) : '';
-		$address = isset( $params['address'] ) ? sanitize_textarea_field( $params['address'] ) : '';
-
-		if ( '' === $name || '' === $phone || '' === $address ) {
-			return new WP_Error( 'missing_fields', __( 'Please fill in customer name, phone number, and address.', 'pingcommerce-for-whatsapp' ), array( 'status' => 400 ) );
+		$validated = PingC_Order_Validator::validate( $params, array( 'is_admin' => true ) );
+		if ( is_wp_error( $validated ) ) {
+			return $validated;
 		}
 
-		$result = PingC_Order_Manager::create_order(
-			array(
-				'customer_name'   => $name,
-				'phone'           => $phone,
-				'address'         => $address,
-				'district'        => isset( $params['district'] ) ? sanitize_text_field( $params['district'] ) : '',
-				'delivery_method' => isset( $params['delivery_method'] ) ? sanitize_key( $params['delivery_method'] ) : 'inside_dhaka',
-				'payment_method'  => isset( $params['payment_method'] ) ? sanitize_key( $params['payment_method'] ) : 'cod',
-				'trxid'           => isset( $params['trxid'] ) ? sanitize_text_field( $params['trxid'] ) : '',
-				'order_note'      => isset( $params['order_note'] ) ? sanitize_textarea_field( $params['order_note'] ) : '',
-				'items'           => isset( $params['items'] ) && is_array( $params['items'] ) ? $params['items'] : array(),
-			)
-		);
-
+		$result = PingC_Order_Manager::create_order( $validated );
 		if ( is_wp_error( $result ) ) {
 			return $result;
 		}
 
-		$initial_status = isset( $params['status'] ) ? sanitize_key( $params['status'] ) : 'new';
+		$initial_status = isset( $params['status'] ) ? sanitize_key( (string) $params['status'] ) : 'new';
 		if ( 'new' !== $initial_status && ! empty( $result['order_id'] ) ) {
-			PingC_Order_Manager::update_status( (int) $result['order_id'], $initial_status );
+			$st_res = PingC_Order_Manager::update_status( (int) $result['order_id'], $initial_status );
+			if ( is_wp_error( $st_res ) ) {
+				return $st_res;
+			}
 		}
 
 		return rest_ensure_response( $result );

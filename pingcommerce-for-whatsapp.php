@@ -3,7 +3,7 @@
  * Plugin Name:       PingCommerce – Lightweight Store for WhatsApp
  * Plugin URI:        https://github.com/zhsaikot/pingcommerce-for-whatsapp
  * Description:       Lightweight, zero-server-cost WordPress e-commerce store with WhatsApp checkout, Bangladesh delivery zones, bKash/Nagad support, and order management — no WooCommerce required.
- * Version:           1.0.0
+ * Version:           1.1.0
  * Requires at least: 6.2
  * Tested up to:      7.2
  * Requires PHP:      7.4
@@ -20,13 +20,18 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'PINGC_VERSION', '1.0.0' );
+define( 'PINGC_VERSION', '1.1.0' );
+define( 'PINGC_DB_VERSION', '1.1.0' );
+define( 'PINGC_REWRITE_VERSION', '1.1.0' );
 define( 'PINGC_PLUGIN_FILE', __FILE__ );
 define( 'PINGC_PLUGIN_DIR', plugin_dir_path( __FILE__ ) );
 define( 'PINGC_PLUGIN_URL', plugin_dir_url( __FILE__ ) );
 define( 'PINGC_PLUGIN_BASENAME', plugin_basename( __FILE__ ) );
 
 require_once PINGC_PLUGIN_DIR . 'includes/class-activator.php';
+require_once PINGC_PLUGIN_DIR . 'includes/class-migrator.php';
+require_once PINGC_PLUGIN_DIR . 'includes/class-pricing-service.php';
+require_once PINGC_PLUGIN_DIR . 'includes/class-order-validator.php';
 require_once PINGC_PLUGIN_DIR . 'includes/class-cpt.php';
 require_once PINGC_PLUGIN_DIR . 'includes/class-order-manager.php';
 require_once PINGC_PLUGIN_DIR . 'includes/class-demo-importer.php';
@@ -43,6 +48,7 @@ register_activation_hook( __FILE__, array( 'PingC_Activator', 'activate' ) );
  * @return void
  */
 function pingc_init_plugin() {
+	PingC_Migrator::maybe_migrate();
 	PingC_CPT::init();
 	PingC_REST_API::init();
 	PingC_Reviews::init();
@@ -79,14 +85,15 @@ function pingc_get_settings() {
 }
 
 /**
- * Format a price according to the configured currency.
+ * Format a price according to the given or configured currency.
  *
- * @param float $amount Monetary amount.
+ * @param float  $amount            Monetary amount.
+ * @param string $currency_override Optional currency code snapshot (BDT/USD/EUR).
  * @return string
  */
-function pingc_format_price( $amount ) {
+function pingc_format_price( $amount, $currency_override = '' ) {
 	$settings = pingc_get_settings();
-	$currency = isset( $settings['currency'] ) ? $settings['currency'] : 'BDT';
+	$currency = '' !== $currency_override ? strtoupper( (string) $currency_override ) : ( isset( $settings['currency'] ) ? $settings['currency'] : 'BDT' );
 	$symbols  = array(
 		'BDT' => '৳',
 		'USD' => '$',

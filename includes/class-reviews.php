@@ -63,6 +63,15 @@ class PingC_Reviews {
 	 */
 	public static function on_deleted_comment( $id, $comment = null ) {
 		if ( $comment && 'pingc_review' === $comment->comment_type ) {
+			$img_ids = get_comment_meta( $id, '_pingc_review_images', true );
+			if ( is_array( $img_ids ) ) {
+				foreach ( $img_ids as $aid ) {
+					$aid = absint( $aid );
+					if ( $aid > 0 && 'attachment' === get_post_type( $aid ) ) {
+						wp_delete_attachment( $aid, true );
+					}
+				}
+			}
 			self::recalculate_product_rating( (int) $comment->comment_post_ID );
 		}
 	}
@@ -254,13 +263,22 @@ class PingC_Reviews {
 			return new WP_Error( 'pingc_spam', __( 'Spam detected.', 'pingcommerce-for-whatsapp' ), array( 'status' => 400 ) );
 		}
 
-		// IP rate limiting (max 3 reviews per 15 mins per IP).
+		// Count ALL review submission attempts (with Retry-After header).
 		$ip       = isset( $_SERVER['REMOTE_ADDR'] ) ? sanitize_text_field( wp_unslash( $_SERVER['REMOTE_ADDR'] ) ) : 'unknown';
 		$rate_key = 'pingc_rev_rl_' . md5( $ip );
 		$hits     = (int) get_transient( $rate_key );
 		if ( $hits >= 3 ) {
-			return new WP_Error( 'pingc_rate_limit', __( 'Too many reviews submitted. Please try again later.', 'pingcommerce-for-whatsapp' ), array( 'status' => 429 ) );
+			$resp = new WP_REST_Response(
+				array(
+					'code'    => 'pingc_rate_limit',
+					'message' => __( 'Too many reviews submitted. Please try again later.', 'pingcommerce-for-whatsapp' ),
+				),
+				429
+			);
+			$resp->header( 'Retry-After', '900' );
+			return $resp;
 		}
+		set_transient( $rate_key, $hits + 1, 15 * MINUTE_IN_SECONDS );
 
 		$product_id = isset( $params['product_id'] ) ? absint( $params['product_id'] ) : 0;
 		$author     = isset( $params['author_name'] ) ? sanitize_text_field( (string) $params['author_name'] ) : '';
@@ -313,13 +331,11 @@ class PingC_Reviews {
 			}
 		}
 
-		set_transient( $rate_key, $hits + 1, 15 * MINUTE_IN_SECONDS );
-
+		// Do NOT return 'verified' flag to unverified guest submitter (prevents phone-existence probing, P1-04).
 		return rest_ensure_response(
 			array(
-				'success'  => true,
-				'verified' => $verified,
-				'message'  => __( 'Thank you! Your review has been submitted and is awaiting approval.', 'pingcommerce-for-whatsapp' ),
+				'success' => true,
+				'message' => __( 'Thank you! Your review has been submitted and is awaiting approval.', 'pingcommerce-for-whatsapp' ),
 			)
 		);
 	}
@@ -377,6 +393,12 @@ class PingC_Reviews {
 				continue;
 			}
 
+			// Validate real image dimensions before accepting upload (P1-04).
+			$img_info = @getimagesize( $single['tmp_name'] ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged
+			if ( ! is_array( $img_info ) || empty( $img_info[0] ) || empty( $img_info[1] ) || $img_info[0] > 4000 || $img_info[1] > 4000 ) {
+				continue;
+			}
+
 			$move = wp_handle_upload(
 				$single,
 				array(
@@ -386,6 +408,13 @@ class PingC_Reviews {
 			);
 			if ( ! empty( $move['error'] ) || empty( $move['file'] ) ) {
 				continue;
+			}
+
+			// Re-encode & cap max dimension at 1600px (strips EXIF metadata cleanly).
+			$editor = wp_get_image_editor( $move['file'] );
+			if ( ! is_wp_error( $editor ) ) {
+				$editor->resize( 1600, 1600, false );
+				$editor->save( $move['file'] );
 			}
 
 			$attachment_id = wp_insert_attachment(

@@ -1,6 +1,6 @@
 <?php
 /**
- * Order Manager: Server-side calculations, CRUD, stock deduction, and WhatsApp URL builder.
+ * Order Manager: Transactional CRUD, Idempotency, Atomic Stock Ledger & WhatsApp URL builder.
  *
  * @package PingCommerce
  */
@@ -10,14 +10,14 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 /**
- * Handles order persistence and business logic.
+ * Handles order persistence, stock transitions, payment status, and WhatsApp summaries.
  */
 class PingC_Order_Manager {
 
 	/**
 	 * Allowed order statuses.
 	 *
-	 * @return array
+	 * @return array<string,string>
 	 */
 	public static function get_statuses() {
 		return array(
@@ -30,65 +30,43 @@ class PingC_Order_Manager {
 	}
 
 	/**
-	 * Resolve authoritative unit price for a product & optional variation on the server.
+	 * Allowed payment verification statuses.
+	 *
+	 * @return array<string,string>
+	 */
+	public static function get_payment_statuses() {
+		return array(
+			'unpaid'                => __( 'Unpaid', 'pingcommerce-for-whatsapp' ),
+			'awaiting_verification' => __( 'Awaiting Verification', 'pingcommerce-for-whatsapp' ),
+			'verified'              => __( 'Verified', 'pingcommerce-for-whatsapp' ),
+			'failed'                => __( 'Failed', 'pingcommerce-for-whatsapp' ),
+			'refunded'              => __( 'Refunded', 'pingcommerce-for-whatsapp' ),
+		);
+	}
+
+	/**
+	 * Resolve authoritative unit price (thin wrapper around PingC_Pricing_Service).
 	 *
 	 * @param int    $product_id Product ID.
 	 * @param string $variation  Variation label.
 	 * @return float|WP_Error
 	 */
 	public static function resolve_product_price( $product_id, $variation = '' ) {
-		$post = get_post( $product_id );
-		if ( ! $post || 'pingc_product' !== $post->post_type || 'publish' !== $post->post_status ) {
-			return new WP_Error( 'invalid_product', __( 'One or more products are no longer available.', 'pingcommerce-for-whatsapp' ), array( 'status' => 400 ) );
+		$res = PingC_Pricing_Service::resolve_selection( $product_id, $variation );
+		if ( is_wp_error( $res ) ) {
+			return $res;
 		}
-
-		$base_price = (float) get_post_meta( $product_id, '_pingc_price', true );
-		$sale_price = get_post_meta( $product_id, '_pingc_sale_price', true );
-		$unit_price = ( '' !== $sale_price && (float) $sale_price > 0 ) ? (float) $sale_price : $base_price;
-
-		if ( '' !== $variation ) {
-			$raw_vars = get_post_meta( $product_id, '_pingc_variations', true );
-			$decoded  = $raw_vars ? json_decode( $raw_vars, true ) : array();
-			if ( is_array( $decoded ) ) {
-				$matched = false;
-				foreach ( $decoded as $var ) {
-					if ( isset( $var['label'] ) && $var['label'] === $variation && isset( $var['price'] ) ) {
-						$unit_price = (float) $var['price'];
-						$matched    = true;
-						break;
-					}
-				}
-				if ( ! $matched && false !== strpos( $variation, '/' ) ) {
-					$parts = array_map( 'trim', explode( '/', $variation ) );
-					foreach ( $decoded as $var ) {
-						if ( isset( $var['label'], $var['price'] ) && in_array( $var['label'], $parts, true ) ) {
-							$unit_price = (float) $var['price'];
-						}
-					}
-				}
-			}
-		}
-
-		return max( 0.0, $unit_price );
+		return $res['price'];
 	}
 
 	/**
-	 * Resolve delivery fee from settings.
+	 * Resolve delivery fee strictly (thin wrapper around PingC_Pricing_Service).
 	 *
 	 * @param string $method Delivery method key.
-	 * @return float
+	 * @return float|WP_Error
 	 */
 	public static function resolve_delivery_fee( $method ) {
-		$settings = pingc_get_settings();
-		switch ( $method ) {
-			case 'outside_dhaka':
-				return (float) $settings['delivery_outside_fee'];
-			case 'pickup':
-				return (float) $settings['delivery_pickup_fee'];
-			case 'inside_dhaka':
-			default:
-				return (float) $settings['delivery_inside_fee'];
-		}
+		return PingC_Pricing_Service::resolve_delivery_fee( $method );
 	}
 
 	/**
@@ -103,7 +81,7 @@ class PingC_Order_Manager {
 			'outside_dhaka' => __( 'Outside Dhaka', 'pingcommerce-for-whatsapp' ),
 			'pickup'        => __( 'Store Pickup', 'pingcommerce-for-whatsapp' ),
 		);
-		return isset( $labels[ $method ] ) ? $labels[ $method ] : $labels['inside_dhaka'];
+		return isset( $labels[ $method ] ) ? $labels[ $method ] : (string) $method;
 	}
 
 	/**
@@ -148,136 +126,197 @@ class PingC_Order_Manager {
 	}
 
 	/**
-	 * Resolve server-side coupon discount for a given code and subtotal.
+	 * Resolve server-side coupon discount (thin wrapper around PingC_Pricing_Service).
 	 *
 	 * @param string $code     Promo code.
 	 * @param float  $subtotal Cart subtotal.
-	 * @return array{discount:float,code:string,label:string}
+	 * @return array{valid:bool,discount:float,code:string,label:string}
 	 */
 	public static function resolve_coupon_discount( $code, $subtotal ) {
-		$clean = strtoupper( sanitize_text_field( (string) $code ) );
-		if ( '' === $clean || $subtotal <= 0 ) {
-			return array(
-				'discount' => 0.0,
-				'code'     => '',
-				'label'    => '',
-			);
-		}
+		return PingC_Pricing_Service::resolve_coupon( $code, $subtotal );
+	}
+
+	/**
+	 * Build a signed, time-limited guest receipt token (prevents public ID enumeration).
+	 *
+	 * @param array $order Order row.
+	 * @return string
+	 */
+	public static function build_receipt_token( $order ) {
+		$salt   = function_exists( 'wp_salt' ) ? wp_salt( 'auth' ) : ( defined( 'AUTH_KEY' ) ? AUTH_KEY : 'pingc-salt' );
+		$expiry = time() + DAY_IN_SECONDS;
+		$data   = $order['id'] . '|' . $order['order_number'] . '|' . $expiry;
+		$sig    = hash_hmac( 'sha256', $data, $salt );
+		return $expiry . '.' . $sig;
+	}
+
+	/**
+	 * Build canonical API response payload for a created or replayed order.
+	 *
+	 * @param array $order            Order array with items.
+	 * @param bool  $idempotent_replay Whether this came from an idempotency replay.
+	 * @return array
+	 */
+	private static function format_order_response( $order, $idempotent_replay = false ) {
 		$settings = pingc_get_settings();
-		$coupons  = isset( $settings['coupons'] ) && is_array( $settings['coupons'] ) ? $settings['coupons'] : array();
-		foreach ( $coupons as $c ) {
-			if ( empty( $c['code'] ) ) {
-				continue;
-			}
-			if ( strtoupper( (string) $c['code'] ) === $clean ) {
-				$amt  = isset( $c['amount'] ) ? max( 0.0, (float) $c['amount'] ) : 0.0;
-				$type = isset( $c['type'] ) ? $c['type'] : 'fixed';
-				$disc = ( 'percent' === $type ) ? round( $subtotal * ( min( 100.0, $amt ) / 100.0 ), 2 ) : $amt;
-				$disc = min( $subtotal, $disc );
-				return array(
-					'discount' => $disc,
-					'code'     => $clean,
-					'label'    => ( 'percent' === $type ) ? ( $amt . '%' ) : pingc_format_price( $amt ),
-				);
-			}
-		}
+		$currency = ! empty( $order['currency'] ) ? $order['currency'] : $settings['currency'];
+		$summary  = self::build_order_message( $order );
+		$wa_url   = self::build_whatsapp_url( $settings['whatsapp_number'], $summary );
+
 		return array(
-			'discount' => 0.0,
-			'code'     => '',
-			'label'    => '',
+			'order_id'          => (int) $order['id'],
+			'order_number'      => (string) $order['order_number'],
+			'currency'          => (string) $currency,
+			'subtotal'          => (float) $order['subtotal'],
+			'delivery_fee'      => (float) $order['delivery_fee'],
+			'discount'          => (float) $order['discount'],
+			'total'             => (float) $order['total'],
+			'total_formatted'   => pingc_format_price( (float) $order['total'], $currency ),
+			'payment_status'    => (string) ( $order['payment_status'] ?? 'unpaid' ),
+			'wa_url'            => $wa_url,
+			'summary_text'      => $summary,
+			'receipt_token'     => self::build_receipt_token( $order ),
+			'idempotent_replay' => $idempotent_replay,
 		);
 	}
 
 	/**
-	 * Create a new order with server-calculated totals.
+	 * Compute canonical payload fingerprint for idempotency safety.
 	 *
-	 * @param array $data Sanitized request data.
+	 * @param array $data  Validated order data.
+	 * @param array $quote Computed server quote.
+	 * @return string
+	 */
+	private static function compute_payload_hash( $data, $quote ) {
+		$canonical = wp_json_encode(
+			array(
+				'name'     => $data['customer_name'],
+				'phone'    => preg_replace( '/[^0-9]/', '', $data['phone'] ),
+				'address'  => $data['address'],
+				'delivery' => $data['delivery_method'],
+				'payment'  => $data['payment_method'],
+				'trxid'    => $data['trxid'],
+				'coupon'   => $quote['coupon_code'],
+				'items'    => array_map(
+					function ( $i ) {
+						return array(
+							'id'  => $i['product_id'],
+							'var' => $i['variation'],
+							'qty' => $i['qty'],
+						);
+					},
+					$quote['items']
+				),
+			)
+		);
+		return hash( 'sha256', (string) $canonical );
+	}
+
+	/**
+	 * Create a new order atomically with idempotency, strict validation, and checked DB writes.
+	 *
+	 * @param array $data Validated request data.
 	 * @return array|WP_Error
 	 */
 	public static function create_order( $data ) {
 		global $wpdb;
 
-		if ( empty( $data['items'] ) || ! is_array( $data['items'] ) ) {
-			return new WP_Error( 'empty_cart', __( 'Your cart is empty.', 'pingcommerce-for-whatsapp' ), array( 'status' => 400 ) );
-		}
-
-		$resolved_items = array();
-		$subtotal       = 0.0;
-
-		foreach ( $data['items'] as $item ) {
-			$product_id = isset( $item['product_id'] ) ? absint( $item['product_id'] ) : 0;
-			$qty        = isset( $item['qty'] ) ? max( 1, absint( $item['qty'] ) ) : 1;
-			$variation  = isset( $item['variation'] ) ? sanitize_text_field( $item['variation'] ) : '';
-
-			$unit_price = self::resolve_product_price( $product_id, $variation );
-			if ( is_wp_error( $unit_price ) ) {
-				return $unit_price;
-			}
-
-			$stock = (int) get_post_meta( $product_id, '_pingc_stock', true );
-			if ( $stock <= 0 ) {
-				/* translators: %s: Product title */
-				return new WP_Error( 'out_of_stock', sprintf( __( '%s is currently out of stock.', 'pingcommerce-for-whatsapp' ), get_the_title( $product_id ) ), array( 'status' => 400 ) );
-			}
-			if ( $qty > $stock ) {
-				$qty = $stock;
-			}
-
-			$line_total       = round( $unit_price * $qty, 2 );
-			$subtotal        += $line_total;
-			$resolved_items[] = array(
-				'product_id'   => $product_id,
-				'product_name' => get_the_title( $product_id ),
-				'variation'    => $variation,
-				'qty'          => $qty,
-				'unit_price'   => $unit_price,
-				'line_total'   => $line_total,
-			);
-		}
-
-		$delivery_method = isset( $data['delivery_method'] ) ? sanitize_key( $data['delivery_method'] ) : 'inside_dhaka';
-		$delivery_fee    = self::resolve_delivery_fee( $delivery_method );
-		$coupon_res      = self::resolve_coupon_discount( isset( $data['coupon_code'] ) ? $data['coupon_code'] : '', $subtotal );
-		$discount        = $coupon_res['discount'];
-		$total           = max( 0.0, round( $subtotal + $delivery_fee - $discount, 2 ) );
-
 		$orders_table = $wpdb->prefix . 'pingc_orders';
 		$items_table  = $wpdb->prefix . 'pingc_order_items';
 
-		$seq          = (int) get_option( 'pingc_order_seq', 1000 ) + 1;
-		update_option( 'pingc_order_seq', $seq );
-		$order_number = self::get_order_prefix() . '-' . $seq;
+		$delivery_method = isset( $data['delivery_method'] ) ? sanitize_key( (string) $data['delivery_method'] ) : '';
+		$coupon_code     = isset( $data['coupon_code'] ) ? (string) $data['coupon_code'] : '';
+		$raw_items       = isset( $data['items'] ) && is_array( $data['items'] ) ? $data['items'] : array();
 
-		$inserted = $wpdb->insert(
-			$orders_table,
-			array(
-				'order_number'    => $order_number,
-				'customer_name'   => sanitize_text_field( $data['customer_name'] ),
-				'phone'           => sanitize_text_field( $data['phone'] ),
-				'address'         => sanitize_textarea_field( $data['address'] ),
-				'district'        => isset( $data['district'] ) ? sanitize_text_field( $data['district'] ) : '',
-				'delivery_method' => $delivery_method,
-				'subtotal'        => $subtotal,
-				'delivery_fee'    => $delivery_fee,
-				'discount'        => $discount,
-				'total'           => $total,
-				'payment_method'  => sanitize_key( $data['payment_method'] ),
-				'trxid'           => isset( $data['trxid'] ) ? sanitize_text_field( $data['trxid'] ) : '',
-				'order_note'      => isset( $data['order_note'] ) ? sanitize_textarea_field( $data['order_note'] ) : '',
-				'status'          => 'new',
-				'created_at'      => current_time( 'mysql' ),
-			),
-			array( '%s', '%s', '%s', '%s', '%s', '%s', '%f', '%f', '%f', '%f', '%s', '%s', '%s', '%s', '%s' )
+		// Authoritative server-side quote (aggregates stock, validates variations, rejects invalid qty).
+		$quote = PingC_Pricing_Service::quote_cart( $raw_items, $delivery_method, $coupon_code );
+		if ( is_wp_error( $quote ) ) {
+			return $quote;
+		}
+
+		$idem_key     = isset( $data['idempotency_key'] ) ? trim( (string) $data['idempotency_key'] ) : '';
+		$payload_hash = self::compute_payload_hash( $data, $quote );
+
+		// Idempotency replay check (P0-04).
+		if ( '' !== $idem_key ) {
+			$existing = $wpdb->get_row(
+				$wpdb->prepare( 'SELECT * FROM %i WHERE idempotency_key = %s', $orders_table, $idem_key ),
+				ARRAY_A
+			);
+			if ( $existing ) {
+				if ( isset( $existing['payload_hash'] ) && '' !== (string) $existing['payload_hash'] && ! hash_equals( (string) $existing['payload_hash'], $payload_hash ) ) {
+					return new WP_Error(
+						'idempotency_conflict',
+						__( 'This checkout key was already used for a different order.', 'pingcommerce-for-whatsapp' ),
+						array( 'status' => 409 )
+					);
+				}
+				$full = self::get_order( (int) $existing['id'] );
+				return self::format_order_response( $full ? $full : $existing, true );
+			}
+		}
+
+		$settings       = pingc_get_settings();
+		$payment_method = sanitize_key( (string) $data['payment_method'] );
+		$payment_status = ! empty( $data['payment_status'] ) ? sanitize_key( (string) $data['payment_status'] ) : 'unpaid';
+		$prefix         = self::get_order_prefix();
+		$temp_ref       = $prefix . '-TMP-' . wp_generate_password( 12, false, false );
+
+		// Begin transaction (safe no-op on engines without transaction support).
+		$wpdb->query( 'START TRANSACTION' );
+
+		$insert_data = array(
+			'order_number'    => $temp_ref,
+			'customer_name'   => sanitize_text_field( (string) $data['customer_name'] ),
+			'phone'           => sanitize_text_field( (string) $data['phone'] ),
+			'address'         => sanitize_textarea_field( (string) ( $data['address'] ?? '' ) ),
+			'district'        => isset( $data['district'] ) ? sanitize_text_field( (string) $data['district'] ) : '',
+			'delivery_method' => $quote['delivery_method'],
+			'currency'        => $quote['currency'],
+			'coupon_code'     => $quote['coupon_code'],
+			'subtotal'        => $quote['subtotal'],
+			'delivery_fee'    => $quote['delivery_fee'],
+			'discount'        => $quote['discount'],
+			'total'           => $quote['total'],
+			'payment_method'  => $payment_method,
+			'payment_status'  => $payment_status,
+			'trxid'           => isset( $data['trxid'] ) ? sanitize_text_field( (string) $data['trxid'] ) : '',
+			'order_note'      => isset( $data['order_note'] ) ? sanitize_textarea_field( (string) $data['order_note'] ) : '',
+			'status'          => 'new',
+			'stock_state'     => 'none',
+			'idempotency_key' => '' !== $idem_key ? $idem_key : null,
+			'payload_hash'    => $payload_hash,
+			'created_at'      => current_time( 'mysql' ),
 		);
 
-		if ( false === $inserted ) {
+		$insert_fmt = array( '%s', '%s', '%s', '%s', '%s', '%s', '%s', '%s', '%f', '%f', '%f', '%f', '%s', '%s', '%s', '%s', '%s', '%s', '%s', '%s', '%s' );
+		$inserted   = $wpdb->insert( $orders_table, $insert_data, $insert_fmt );
+
+		if ( false === $inserted || empty( $wpdb->insert_id ) ) {
+			$wpdb->query( 'ROLLBACK' );
 			return new WP_Error( 'db_error', __( 'Could not save order. Please try again.', 'pingcommerce-for-whatsapp' ), array( 'status' => 500 ) );
 		}
 
-		$order_id = (int) $wpdb->insert_id;
+		$order_id     = (int) $wpdb->insert_id;
+		$order_number = $prefix . '-' . ( 1000 + $order_id );
 
-		foreach ( $resolved_items as $ri ) {
-			$wpdb->insert(
+		// Assign collision-free immutable order_number derived from AUTO_INCREMENT id.
+		$num_updated = $wpdb->update(
+			$orders_table,
+			array( 'order_number' => $order_number ),
+			array( 'id' => $order_id ),
+			array( '%s' ),
+			array( '%d' )
+		);
+		if ( false === $num_updated ) {
+			$wpdb->query( 'ROLLBACK' );
+			$wpdb->delete( $orders_table, array( 'id' => $order_id ), array( '%d' ) );
+			return new WP_Error( 'db_error', __( 'Could not finalize order reference.', 'pingcommerce-for-whatsapp' ), array( 'status' => 500 ) );
+		}
+
+		// Insert EVERY line item and strictly verify each write succeeds (P0-04).
+		foreach ( $quote['items'] as $ri ) {
+			$item_ok = $wpdb->insert(
 				$items_table,
 				array(
 					'order_id'     => $order_id,
@@ -290,49 +329,245 @@ class PingC_Order_Manager {
 				),
 				array( '%d', '%d', '%s', '%s', '%d', '%f', '%f' )
 			);
+
+			if ( false === $item_ok ) {
+				$wpdb->query( 'ROLLBACK' );
+				// Compensating cleanup for non-transactional storage engines / test stubs.
+				$wpdb->delete( $items_table, array( 'order_id' => $order_id ), array( '%d' ) );
+				$wpdb->delete( $orders_table, array( 'id' => $order_id ), array( '%d' ) );
+				return new WP_Error( 'db_item_error', __( 'Could not save order items. Please try again.', 'pingcommerce-for-whatsapp' ), array( 'status' => 500 ) );
+			}
 		}
 
-		$settings = pingc_get_settings();
-		if ( 'new' === $settings['stock_deduction_stage'] ) {
-			self::deduct_stock_for_order( $order_id );
+		// If configured to deduct stock on 'new', run atomic conditional deduction inside transaction.
+		if ( 'new' === ( $settings['stock_deduction_stage'] ?? 'confirmed' ) ) {
+			$stock_res = self::deduct_stock_for_order( $order_id, false );
+			if ( is_wp_error( $stock_res ) ) {
+				$wpdb->query( 'ROLLBACK' );
+				$wpdb->delete( $items_table, array( 'order_id' => $order_id ), array( '%d' ) );
+				$wpdb->delete( $orders_table, array( 'id' => $order_id ), array( '%d' ) );
+				return $stock_res;
+			}
 		}
 
-		$order   = self::get_order( $order_id );
-		$summary = self::build_order_message( $order );
-		$wa_url  = self::build_whatsapp_url( $settings['whatsapp_number'], $summary );
+		$wpdb->query( 'COMMIT' );
 
-		return array(
-			'order_id'        => $order_id,
-			'order_number'    => $order_number,
-			'total'           => $total,
-			'total_formatted' => pingc_format_price( $total ),
-			'wa_url'          => $wa_url,
-			'summary_text'    => $summary,
-		);
+		$order = self::get_order( $order_id );
+		return self::format_order_response( $order, false );
 	}
 
 	/**
-	 * Deduct stock once per order.
+	 * Atomically deduct aggregated stock for an order exactly once using the stock ledger.
+	 *
+	 * @param int  $order_id        Order ID.
+	 * @param bool $use_transaction Whether to manage its own transaction.
+	 * @return true|WP_Error
+	 */
+	public static function deduct_stock_for_order( $order_id, $use_transaction = true ) {
+		global $wpdb;
+
+		$order_id     = absint( $order_id );
+		$orders_table = $wpdb->prefix . 'pingc_orders';
+		$ledger_table = $wpdb->prefix . 'pingc_stock_ledger';
+
+		$order = self::get_order( $order_id );
+		if ( ! $order ) {
+			return new WP_Error( 'not_found', __( 'Order not found.', 'pingcommerce-for-whatsapp' ), array( 'status' => 404 ) );
+		}
+		if ( 'deducted' === ( $order['stock_state'] ?? '' ) || get_option( 'pingc_stock_deducted_' . $order_id, false ) ) {
+			return true;
+		}
+		if ( empty( $order['items'] ) ) {
+			return true;
+		}
+
+		// Aggregate requested qty per product_id.
+		$qty_by_product = array();
+		foreach ( $order['items'] as $item ) {
+			$pid = (int) $item['product_id'];
+			if ( ! isset( $qty_by_product[ $pid ] ) ) {
+				$qty_by_product[ $pid ] = 0;
+			}
+			$qty_by_product[ $pid ] += (int) $item['qty'];
+		}
+
+		if ( $use_transaction ) {
+			$wpdb->query( 'START TRANSACTION' );
+		}
+
+		// Validate & decrement atomically.
+		$decremented = array();
+		foreach ( $qty_by_product as $pid => $needed ) {
+			if ( $needed <= 0 ) {
+				continue;
+			}
+			$current = (int) get_post_meta( $pid, '_pingc_stock', true );
+			if ( $current < $needed ) {
+				// Roll back any earlier decrements on this order.
+				foreach ( $decremented as $dpid => $dqty ) {
+					$dcur = (int) get_post_meta( $dpid, '_pingc_stock', true );
+					update_post_meta( $dpid, '_pingc_stock', $dcur + $dqty );
+				}
+				if ( $use_transaction ) {
+					$wpdb->query( 'ROLLBACK' );
+				}
+				return new WP_Error(
+					'insufficient_stock',
+					/* translators: 1: Product title, 2: Available stock count */
+					sprintf( __( 'Insufficient stock for %1$s (%2$d available).', 'pingcommerce-for-whatsapp' ), get_the_title( $pid ), $current ),
+					array( 'status' => 409 )
+				);
+			}
+
+			// Conditional SQL decrement protects against concurrent MySQL races.
+			$affected = $wpdb->query(
+				$wpdb->prepare(
+					"UPDATE {$wpdb->postmeta} SET meta_value = CAST(meta_value AS SIGNED) - %d WHERE post_id = %d AND meta_key = '_pingc_stock' AND CAST(meta_value AS SIGNED) >= %d",
+					$needed,
+					$pid,
+					$needed
+				)
+			);
+
+			if ( function_exists( 'wp_cache_delete' ) ) {
+				wp_cache_delete( $pid, 'post_meta' );
+			}
+
+			if ( 0 === $affected ) {
+				// Concurrent race took the last units.
+				foreach ( $decremented as $dpid => $dqty ) {
+					$wpdb->query(
+						$wpdb->prepare(
+							"UPDATE {$wpdb->postmeta} SET meta_value = CAST(meta_value AS SIGNED) + %d WHERE post_id = %d AND meta_key = '_pingc_stock'",
+							$dqty,
+							$dpid
+						)
+					);
+					if ( function_exists( 'wp_cache_delete' ) ) {
+						wp_cache_delete( $dpid, 'post_meta' );
+					}
+				}
+				if ( $use_transaction ) {
+					$wpdb->query( 'ROLLBACK' );
+				}
+				return new WP_Error(
+					'insufficient_stock',
+					/* translators: %s: Product title */
+					sprintf( __( '%s just sold out. Cannot confirm order.', 'pingcommerce-for-whatsapp' ), get_the_title( $pid ) ),
+					array( 'status' => 409 )
+				);
+			}
+
+			// Fallback for mock WP harnesses where $wpdb->query returns null without modifying meta.
+			if ( null === $affected ) {
+				update_post_meta( $pid, '_pingc_stock', $current - $needed );
+			}
+
+			$decremented[ $pid ] = $needed;
+
+			// Record idempotent ledger row.
+			$wpdb->insert(
+				$ledger_table,
+				array(
+					'order_id'   => $order_id,
+					'product_id' => $pid,
+					'event_type' => 'deduct',
+					'qty_delta'  => -$needed,
+					'created_at' => current_time( 'mysql' ),
+				),
+				array( '%d', '%d', '%s', '%d', '%s' )
+			);
+		}
+
+		$wpdb->update(
+			$orders_table,
+			array( 'stock_state' => 'deducted' ),
+			array( 'id' => $order_id ),
+			array( '%s' ),
+			array( '%d' )
+		);
+		update_option( 'pingc_stock_deducted_' . $order_id, 1, false );
+
+		if ( $use_transaction ) {
+			$wpdb->query( 'COMMIT' );
+		}
+
+		return true;
+	}
+
+	/**
+	 * Restore deducted stock exactly once (e.g., when a confirmed order is cancelled).
 	 *
 	 * @param int $order_id Order ID.
-	 * @return void
+	 * @return bool
 	 */
-	public static function deduct_stock_for_order( $order_id ) {
-		$deducted = get_option( 'pingc_stock_deducted_' . $order_id, false );
-		if ( $deducted ) {
-			return;
-		}
+	public static function restore_stock_for_order( $order_id ) {
+		global $wpdb;
+
+		$order_id     = absint( $order_id );
+		$orders_table = $wpdb->prefix . 'pingc_orders';
+		$ledger_table = $wpdb->prefix . 'pingc_stock_ledger';
+
 		$order = self::get_order( $order_id );
-		if ( ! $order || empty( $order['items'] ) ) {
-			return;
+		if ( ! $order ) {
+			return false;
 		}
+		$was_deducted = ( 'deducted' === ( $order['stock_state'] ?? '' ) ) || (bool) get_option( 'pingc_stock_deducted_' . $order_id, false );
+		if ( ! $was_deducted ) {
+			return false;
+		}
+
+		$qty_by_product = array();
 		foreach ( $order['items'] as $item ) {
-			$pid   = (int) $item['product_id'];
-			$stock = (int) get_post_meta( $pid, '_pingc_stock', true );
-			$new   = max( 0, $stock - (int) $item['qty'] );
-			update_post_meta( $pid, '_pingc_stock', $new );
+			$pid = (int) $item['product_id'];
+			if ( ! isset( $qty_by_product[ $pid ] ) ) {
+				$qty_by_product[ $pid ] = 0;
+			}
+			$qty_by_product[ $pid ] += (int) $item['qty'];
 		}
-		update_option( 'pingc_stock_deducted_' . $order_id, 1, false );
+
+		foreach ( $qty_by_product as $pid => $restore_qty ) {
+			if ( $restore_qty <= 0 ) {
+				continue;
+			}
+			$current  = (int) get_post_meta( $pid, '_pingc_stock', true );
+			$affected = $wpdb->query(
+				$wpdb->prepare(
+					"UPDATE {$wpdb->postmeta} SET meta_value = CAST(meta_value AS SIGNED) + %d WHERE post_id = %d AND meta_key = '_pingc_stock'",
+					$restore_qty,
+					$pid
+				)
+			);
+			if ( function_exists( 'wp_cache_delete' ) ) {
+				wp_cache_delete( $pid, 'post_meta' );
+			}
+			if ( null === $affected ) {
+				update_post_meta( $pid, '_pingc_stock', $current + $restore_qty );
+			}
+
+			$wpdb->insert(
+				$ledger_table,
+				array(
+					'order_id'   => $order_id,
+					'product_id' => $pid,
+					'event_type' => 'restore',
+					'qty_delta'  => $restore_qty,
+					'created_at' => current_time( 'mysql' ),
+				),
+				array( '%d', '%d', '%s', '%d', '%s' )
+			);
+		}
+
+		$wpdb->update(
+			$orders_table,
+			array( 'stock_state' => 'restored' ),
+			array( 'id' => $order_id ),
+			array( '%s' ),
+			array( '%d' )
+		);
+		delete_option( 'pingc_stock_deducted_' . $order_id );
+
+		return true;
 	}
 
 	/**
@@ -365,7 +600,7 @@ class PingC_Order_Manager {
 	}
 
 	/**
-	 * Query orders with optional status filter and search.
+	 * Query orders with optional status filter, search, and pagination.
 	 *
 	 * @param array $args Query arguments.
 	 * @return array
@@ -376,7 +611,8 @@ class PingC_Order_Manager {
 		$orders_table = $wpdb->prefix . 'pingc_orders';
 		$status       = isset( $args['status'] ) ? sanitize_key( $args['status'] ) : '';
 		$search       = isset( $args['search'] ) ? sanitize_text_field( $args['search'] ) : '';
-		$limit        = isset( $args['limit'] ) ? absint( $args['limit'] ) : 50;
+		$limit        = isset( $args['limit'] ) ? max( 1, absint( $args['limit'] ) ) : 50;
+		$offset       = isset( $args['offset'] ) ? absint( $args['offset'] ) : 0;
 
 		$where  = array( '1=1' );
 		$params = array( $orders_table );
@@ -395,11 +631,12 @@ class PingC_Order_Manager {
 		}
 
 		$params[] = $limit;
-		$sql      = 'SELECT * FROM %i WHERE ' . implode( ' AND ', $where ) . ' ORDER BY id DESC LIMIT %d';
+		$params[] = $offset;
+		$sql      = 'SELECT * FROM %i WHERE ' . implode( ' AND ', $where ) . ' ORDER BY id DESC LIMIT %d OFFSET %d';
 		$orders   = $wpdb->get_results( $wpdb->prepare( $sql, $params ), ARRAY_A );
 
 		if ( empty( $orders ) ) {
-			return $orders;
+			return array();
 		}
 
 		$order_ids   = array_map( 'absint', wp_list_pluck( $orders, 'id' ) );
@@ -430,7 +667,7 @@ class PingC_Order_Manager {
 					'thumb_url' => $pid ? (string) get_the_post_thumbnail_url( $pid, 'thumbnail' ) : '',
 				);
 			}
-			$by_order[ $oid ]['count']++;
+			++$by_order[ $oid ]['count'];
 		}
 
 		foreach ( $orders as &$ord ) {
@@ -447,39 +684,101 @@ class PingC_Order_Manager {
 	}
 
 	/**
-	 * Update order status.
+	 * Update order status with strict existence check & stock lifecycle handling (P0-02, P1-05).
 	 *
 	 * @param int    $order_id Order ID.
 	 * @param string $status   New status.
-	 * @return bool
+	 * @return true|WP_Error
 	 */
 	public static function update_status( $order_id, $status ) {
 		global $wpdb;
 
-		$allowed = array_keys( self::get_statuses() );
+		$order_id = absint( $order_id );
+		$status   = sanitize_key( (string) $status );
+		$allowed  = array_keys( self::get_statuses() );
 		if ( ! in_array( $status, $allowed, true ) ) {
-			return false;
+			return new WP_Error( 'invalid_status', __( 'Invalid order status.', 'pingcommerce-for-whatsapp' ), array( 'status' => 400 ) );
+		}
+
+		$order = self::get_order( $order_id );
+		if ( ! $order ) {
+			return new WP_Error( 'not_found', __( 'Order not found.', 'pingcommerce-for-whatsapp' ), array( 'status' => 404 ) );
+		}
+
+		$old_status = (string) $order['status'];
+		if ( $old_status === $status ) {
+			return true;
+		}
+
+		// Deduct stock atomically when moving into confirmed/preparing/delivered (prevents skipping stock on new -> delivered).
+		if ( in_array( $status, array( 'confirmed', 'preparing', 'delivered' ), true ) ) {
+			$stock_res = self::deduct_stock_for_order( $order_id );
+			if ( is_wp_error( $stock_res ) ) {
+				return $stock_res;
+			}
+		}
+
+		// Restore deducted stock exactly once on cancellation.
+		if ( 'cancelled' === $status ) {
+			self::restore_stock_for_order( $order_id );
 		}
 
 		$orders_table = $wpdb->prefix . 'pingc_orders';
 		$updated      = $wpdb->update(
 			$orders_table,
 			array( 'status' => $status ),
-			array( 'id' => absint( $order_id ) ),
+			array( 'id' => $order_id ),
 			array( '%s' ),
 			array( '%d' )
 		);
 
-		$settings = pingc_get_settings();
-		if ( 'confirmed' === $status && 'confirmed' === $settings['stock_deduction_stage'] ) {
-			self::deduct_stock_for_order( $order_id );
+		if ( false === $updated ) {
+			return new WP_Error( 'db_error', __( 'Could not update order status.', 'pingcommerce-for-whatsapp' ), array( 'status' => 500 ) );
 		}
 
-		return false !== $updated;
+		return true;
+	}
+
+	/**
+	 * Update order payment verification status (P0-03).
+	 *
+	 * @param int    $order_id       Order ID.
+	 * @param string $payment_status New payment status.
+	 * @return true|WP_Error
+	 */
+	public static function update_payment_status( $order_id, $payment_status ) {
+		global $wpdb;
+
+		$order_id       = absint( $order_id );
+		$payment_status = sanitize_key( (string) $payment_status );
+		$allowed        = array_keys( self::get_payment_statuses() );
+		if ( ! in_array( $payment_status, $allowed, true ) ) {
+			return new WP_Error( 'invalid_payment_status', __( 'Invalid payment status.', 'pingcommerce-for-whatsapp' ), array( 'status' => 400 ) );
+		}
+
+		$order = self::get_order( $order_id );
+		if ( ! $order ) {
+			return new WP_Error( 'not_found', __( 'Order not found.', 'pingcommerce-for-whatsapp' ), array( 'status' => 404 ) );
+		}
+
+		$data = array( 'payment_status' => $payment_status );
+		$fmt  = array( '%s' );
+		if ( 'verified' === $payment_status && empty( $order['paid_at'] ) ) {
+			$data['paid_at'] = current_time( 'mysql' );
+			$fmt[]           = '%s';
+		}
+
+		$orders_table = $wpdb->prefix . 'pingc_orders';
+		$updated      = $wpdb->update( $orders_table, $data, array( 'id' => $order_id ), $fmt, array( '%d' ) );
+		if ( false === $updated ) {
+			return new WP_Error( 'db_error', __( 'Could not update payment status.', 'pingcommerce-for-whatsapp' ), array( 'status' => 500 ) );
+		}
+		return true;
 	}
 
 	/**
 	 * Permanently delete an order and its line items.
+	 * Restores stock ONLY if stock was deducted AND the order was NOT already delivered.
 	 *
 	 * @param int $order_id Order ID.
 	 * @return bool
@@ -487,10 +786,21 @@ class PingC_Order_Manager {
 	public static function delete_order( $order_id ) {
 		global $wpdb;
 
-		$oid          = absint( $order_id );
+		$oid   = absint( $order_id );
+		$order = self::get_order( $oid );
+		if ( ! $order ) {
+			return false;
+		}
+
+		if ( 'deducted' === ( $order['stock_state'] ?? '' ) && 'delivered' !== ( $order['status'] ?? '' ) ) {
+			self::restore_stock_for_order( $oid );
+		}
+
 		$orders_table = $wpdb->prefix . 'pingc_orders';
 		$items_table  = $wpdb->prefix . 'pingc_order_items';
+		$ledger_table = $wpdb->prefix . 'pingc_stock_ledger';
 
+		$wpdb->delete( $ledger_table, array( 'order_id' => $oid ), array( '%d' ) );
 		$wpdb->delete( $items_table, array( 'order_id' => $oid ), array( '%d' ) );
 		$deleted = $wpdb->delete( $orders_table, array( 'id' => $oid ), array( '%d' ) );
 		delete_option( 'pingc_stock_deducted_' . $oid );
@@ -499,7 +809,7 @@ class PingC_Order_Manager {
 	}
 
 	/**
-	 * Get KPI summary and 7-day chart stats.
+	 * Get KPI summary and 7-day chart stats using WordPress site timezone (P1-06).
 	 *
 	 * @return array
 	 */
@@ -507,29 +817,34 @@ class PingC_Order_Manager {
 		global $wpdb;
 
 		$orders_table = $wpdb->prefix . 'pingc_orders';
+		$today        = current_time( 'Y-m-d' );
+		$week_ago     = gmdate( 'Y-m-d', strtotime( $today . ' -6 days' ) );
 
-		$total_orders = (int) $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM %i', $orders_table ) );
-		$pending      = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM %i WHERE status IN ('new','confirmed','preparing')", $orders_table ) );
-		$revenue      = (float) $wpdb->get_var( $wpdb->prepare( "SELECT COALESCE(SUM(total),0) FROM %i WHERE status != 'cancelled'", $orders_table ) );
+		$total_orders     = (int) $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM %i', $orders_table ) );
+		$pending          = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM %i WHERE status IN ('new','confirmed','preparing')", $orders_table ) );
+		$order_value      = (float) $wpdb->get_var( $wpdb->prepare( "SELECT COALESCE(SUM(total),0) FROM %i WHERE status != 'cancelled'", $orders_table ) );
+		$verified_revenue = (float) $wpdb->get_var( $wpdb->prepare( "SELECT COALESCE(SUM(total),0) FROM %i WHERE status != 'cancelled' AND (payment_status = 'verified' OR status = 'delivered')", $orders_table ) );
 
 		$daily = $wpdb->get_results(
 			$wpdb->prepare(
-				"SELECT DATE(created_at) AS day, COALESCE(SUM(total),0) AS rev FROM %i WHERE status != 'cancelled' AND created_at >= DATE_SUB(CURDATE(), INTERVAL 6 DAY) GROUP BY DATE(created_at) ORDER BY day ASC",
-				$orders_table
+				"SELECT DATE(created_at) AS day, COALESCE(SUM(total),0) AS rev FROM %i WHERE status != 'cancelled' AND DATE(created_at) >= %s GROUP BY DATE(created_at) ORDER BY day ASC",
+				$orders_table,
+				$week_ago
 			),
 			ARRAY_A
 		);
 
 		return array(
-			'total_orders' => $total_orders,
-			'pending'      => $pending,
-			'revenue'      => $revenue,
-			'daily'        => $daily,
+			'total_orders'     => $total_orders,
+			'pending'          => $pending,
+			'revenue'          => $order_value,
+			'verified_revenue' => $verified_revenue,
+			'daily'            => $daily,
 		);
 	}
 
 	/**
-	 * Get summary metrics and alerts for the WordPress Main Dashboard widget.
+	 * Get summary metrics and alerts for the WordPress Main Dashboard widget (WP timezone).
 	 *
 	 * @return array
 	 */
@@ -537,9 +852,10 @@ class PingC_Order_Manager {
 		global $wpdb;
 
 		$orders_table    = $wpdb->prefix . 'pingc_orders';
+		$today           = current_time( 'Y-m-d' );
 		$new_count       = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM %i WHERE status = 'new'", $orders_table ) );
 		$preparing_count = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM %i WHERE status IN ('confirmed','preparing')", $orders_table ) );
-		$today_revenue   = (float) $wpdb->get_var( $wpdb->prepare( "SELECT COALESCE(SUM(total),0) FROM %i WHERE status != 'cancelled' AND DATE(created_at) = CURDATE()", $orders_table ) );
+		$today_revenue   = (float) $wpdb->get_var( $wpdb->prepare( "SELECT COALESCE(SUM(total),0) FROM %i WHERE status != 'cancelled' AND DATE(created_at) = %s", $orders_table, $today ) );
 		$total_revenue   = (float) $wpdb->get_var( $wpdb->prepare( "SELECT COALESCE(SUM(total),0) FROM %i WHERE status != 'cancelled'", $orders_table ) );
 
 		$low_stock_posts = get_posts(
@@ -579,13 +895,14 @@ class PingC_Order_Manager {
 	}
 
 	/**
-	 * Build plain-text WhatsApp order message.
+	 * Build plain-text WhatsApp order message using the order's currency snapshot.
 	 *
 	 * @param array $order Order array with items.
 	 * @return string
 	 */
 	public static function build_order_message( $order ) {
 		$settings   = pingc_get_settings();
+		$currency   = ! empty( $order['currency'] ) ? (string) $order['currency'] : (string) $settings['currency'];
 		$store_name = ! empty( $settings['store_name'] ) ? $settings['store_name'] : get_bloginfo( 'name' );
 		$greeting   = ! empty( $settings['whatsapp_greeting'] ) ? $settings['whatsapp_greeting'] : __( 'Hello! I would like to place an order:', 'pingcommerce-for-whatsapp' );
 
@@ -602,23 +919,25 @@ class PingC_Order_Manager {
 					(int) $item['qty'],
 					$item['product_name'],
 					$var_txt,
-					pingc_format_price( $item['line_total'] )
+					pingc_format_price( $item['line_total'], $currency )
 				);
 			}
 		}
 
 		$lines[] = '';
-		$lines[] = __( 'Subtotal:', 'pingcommerce-for-whatsapp' ) . ' ' . pingc_format_price( $order['subtotal'] );
+		$lines[] = __( 'Subtotal:', 'pingcommerce-for-whatsapp' ) . ' ' . pingc_format_price( $order['subtotal'], $currency );
 		if ( (float) $order['discount'] > 0 ) {
-			$lines[] = __( 'Discount:', 'pingcommerce-for-whatsapp' ) . ' -' . pingc_format_price( $order['discount'] );
+			$lines[] = __( 'Discount:', 'pingcommerce-for-whatsapp' ) . ' -' . pingc_format_price( $order['discount'], $currency );
 		}
-		$lines[] = __( 'Delivery:', 'pingcommerce-for-whatsapp' ) . ' ' . self::get_delivery_label( $order['delivery_method'] ) . ' (' . pingc_format_price( $order['delivery_fee'] ) . ')';
-		$lines[] = '*' . __( 'Total:', 'pingcommerce-for-whatsapp' ) . ' ' . pingc_format_price( $order['total'] ) . '*';
+		$lines[] = __( 'Delivery:', 'pingcommerce-for-whatsapp' ) . ' ' . self::get_delivery_label( $order['delivery_method'] ) . ' (' . pingc_format_price( $order['delivery_fee'], $currency ) . ')';
+		$lines[] = '*' . __( 'Total:', 'pingcommerce-for-whatsapp' ) . ' ' . pingc_format_price( $order['total'], $currency ) . '*';
 		$lines[] = '';
 		$lines[] = __( 'Payment:', 'pingcommerce-for-whatsapp' ) . ' ' . strtoupper( $order['payment_method'] ) . ( '' !== $order['trxid'] ? ' (TrxID: ' . $order['trxid'] . ')' : '' );
 		$lines[] = __( 'Name:', 'pingcommerce-for-whatsapp' ) . ' ' . $order['customer_name'];
 		$lines[] = __( 'Phone:', 'pingcommerce-for-whatsapp' ) . ' ' . $order['phone'];
-		$lines[] = __( 'Address:', 'pingcommerce-for-whatsapp' ) . ' ' . $order['address'];
+		if ( '' !== (string) $order['address'] ) {
+			$lines[] = __( 'Address:', 'pingcommerce-for-whatsapp' ) . ' ' . $order['address'];
+		}
 
 		if ( '' !== $order['order_note'] ) {
 			$lines[] = __( 'Note:', 'pingcommerce-for-whatsapp' ) . ' ' . $order['order_note'];

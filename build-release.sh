@@ -17,6 +17,7 @@ rsync -av \
   --exclude="blueprint.json" \
   --exclude="README.md" \
   --exclude="build-release.sh" \
+  --exclude="tests" \
   ./ "${STAGE_DIR}/"
 
 (cd "${DIST_DIR}" && zip -r "${SLUG}.zip" "${SLUG}")

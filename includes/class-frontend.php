@@ -108,6 +108,9 @@ class PingC_Frontend {
 			array(
 				'restUrl'        => esc_url_raw( rest_url( 'pingc/v1' ) ),
 				'currencySymbol' => $symbol,
+				'siteKey'        => substr( md5( home_url( '/' ) ), 0, 8 ),
+				'waConfigured'   => PingC_Order_Validator::is_whatsapp_configured(),
+				'enabledPays'    => array_keys( PingC_Order_Validator::get_enabled_payment_methods() ),
 				'features'       => array(
 					'liveSearch' => ! empty( $settings['enable_live_search'] ),
 					'wishlist'   => ! empty( $settings['enable_wishlist'] ),

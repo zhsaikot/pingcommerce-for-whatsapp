@@ -194,11 +194,11 @@ class PingC_Elementor {
 	 */
 	public static function get_product_data( $product_id ) {
 		$product_id = (int) $product_id;
-		$price      = (float) get_post_meta( $product_id, '_pingc_price', true );
-		$sale_raw   = get_post_meta( $product_id, '_pingc_sale_price', true );
-		$has_sale   = ( '' !== $sale_raw && (float) $sale_raw > 0 && $price > (float) $sale_raw );
-		$active_prc = $has_sale ? (float) $sale_raw : $price;
-		$save_pct   = $has_sale ? (int) round( ( ( $price - $active_prc ) / $price ) * 100 ) : 0;
+		$pricing    = PingC_Pricing_Service::get_product_base_pricing( $product_id );
+		$price      = $pricing['regular'];
+		$has_sale   = $pricing['has_sale'];
+		$active_prc = $pricing['active'];
+		$save_pct   = $pricing['save_pct'];
 		$stock      = (int) get_post_meta( $product_id, '_pingc_stock', true );
 		$sku        = (string) get_post_meta( $product_id, '_pingc_sku', true );
 		$raw_vars   = get_post_meta( $product_id, '_pingc_variations', true );
@@ -225,35 +225,17 @@ class PingC_Elementor {
 			}
 		}
 
-		$var_groups = array();
-		$init_price = $active_prc;
-		$init_var   = '';
-		if ( ! empty( $vars ) ) {
-			foreach ( $vars as $v ) {
-				if ( empty( $v['label'] ) ) {
-					continue;
-				}
-				$gtype                  = ( ! empty( $v['type'] ) && 'Option' !== $v['type'] ) ? (string) $v['type'] : __( 'Select Option', 'pingcommerce-for-whatsapp' );
-				$var_groups[ $gtype ][] = $v;
-			}
-			$init_labels = array();
-			foreach ( $var_groups as $gitems ) {
-				if ( ! empty( $gitems[0]['label'] ) ) {
-					$init_labels[] = (string) $gitems[0]['label'];
-					if ( isset( $gitems[0]['price'] ) ) {
-						$init_price = (float) $gitems[0]['price'];
-					}
-				}
-			}
-			$init_var = implode( ' / ', $init_labels );
-		}
+		$default_sel = PingC_Pricing_Service::get_default_selection( $product_id );
+		$var_groups  = $default_sel['groups'];
+		$init_price  = $default_sel['price'];
+		$init_var    = $default_sel['label'];
 
 		return array(
 			'id'           => $product_id,
 			'title'        => get_the_title( $product_id ),
 			'permalink'    => get_permalink( $product_id ),
 			'price'        => $price,
-			'sale_price'   => ( '' !== $sale_raw ? (float) $sale_raw : 0.0 ),
+			'sale_price'   => $pricing['sale'],
 			'has_sale'     => $has_sale,
 			'active_price' => $active_prc,
 			'save_pct'     => $save_pct,

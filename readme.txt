@@ -4,7 +4,7 @@ Tags: whatsapp, ecommerce, store, bangladesh, bkash
 Requires at least: 6.2
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 1.0.0
+Stable tag: 1.1.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -33,6 +33,16 @@ Lightweight, zero-server-cost WordPress e-commerce plugin for WhatsApp orders wi
 4. Add `[pingc_grid]` (or the **PingCommerce Product Grid** block) to any page.
 
 == Changelog ==
+
+= 1.1.0 =
+* Fixed P0-01: Canonical pricing & strict variation validation (`PingC_Pricing_Service`) across single products, grids, Elementor widgets, quotes, and checkout.
+* Fixed P0-02: Aggregated stock checks (no silent quantity mutation), atomic conditional stock decrements via `pingc_stock_ledger`, stock restore on cancel, and stock enforcement on `new -> delivered`.
+* Fixed P0-03: Shared request validator (`PingC_Order_Validator`) enforcing enabled/configured payment methods, strict delivery zone allowlist, conditional pickup address, and payment verification status (`unpaid`, `awaiting_verification`, `verified`, `failed`, `refunded`).
+* Fixed P0-04: Per-checkout `idempotency_key` replay protection, transactional header/item/stock writes, collision-free `order_number`, and safe `localStorage` handling after server commit.
+* Fixed P0-05: Eliminated double event binding between native and Elementor single product controls.
+* Fixed P0-06: Live server-side `/wp-json/pingc/v1/quote` recalculation for coupons, quantities, and delivery zones, valid sale price enforcement, and currency snapshots on orders.
+* Hardened P1-01 to P1-11: Merchant WhatsApp readiness gate, signed guest receipt token, attempt-based rate limits with `Retry-After`, review image dimension/EXIF cleanup and no guest `verified` leak, WP-timezone revenue KPIs, versioned DB migrations (`PingC_Migrator`), `Escape` drawer closing, and `AbortController` search safety.
+* Added Elementor Free & Pro Theme Builder, Loop Grid/Carousel, 13 modular widgets, 6 Dynamic Tags, Categories admin submenu, Live Search, Wishlist Drawer, and Product Reviews with photo uploads and threaded Store Replies.
 
 = 1.0.0 =
 * Initial release.

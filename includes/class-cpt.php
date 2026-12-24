@@ -97,9 +97,10 @@ class PingC_CPT {
 			)
 		);
 
-		if ( '1.0.2' !== get_option( 'pingc_rewrite_version' ) ) {
+		$rewrite_ver = defined( 'PINGC_REWRITE_VERSION' ) ? PINGC_REWRITE_VERSION : '1.1.0';
+		if ( $rewrite_ver !== get_option( 'pingc_rewrite_version' ) ) {
 			flush_rewrite_rules( false );
-			update_option( 'pingc_rewrite_version', '1.0.2' );
+			update_option( 'pingc_rewrite_version', $rewrite_ver );
 		}
 	}
 

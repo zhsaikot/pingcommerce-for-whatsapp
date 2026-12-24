@@ -35,8 +35,9 @@ class PingC_Activator {
 		global $wpdb;
 
 		$charset_collate  = $wpdb->get_charset_collate();
-		$orders_table     = $wpdb->prefix . 'pingc_orders';
-		$order_items_tbl  = $wpdb->prefix . 'pingc_order_items';
+		$orders_table    = $wpdb->prefix . 'pingc_orders';
+		$order_items_tbl = $wpdb->prefix . 'pingc_order_items';
+		$ledger_table    = $wpdb->prefix . 'pingc_stock_ledger';
 
 		$sql_orders = "CREATE TABLE {$orders_table} (
 			id BIGINT(20) UNSIGNED NOT NULL AUTO_INCREMENT,
@@ -46,19 +47,29 @@ class PingC_Activator {
 			address TEXT NOT NULL,
 			district VARCHAR(100) NOT NULL,
 			delivery_method VARCHAR(50) NOT NULL,
+			currency VARCHAR(10) NOT NULL DEFAULT 'BDT',
+			coupon_code VARCHAR(50) NOT NULL DEFAULT '',
 			subtotal DECIMAL(12,2) NOT NULL DEFAULT 0.00,
 			delivery_fee DECIMAL(12,2) NOT NULL DEFAULT 0.00,
 			discount DECIMAL(12,2) NOT NULL DEFAULT 0.00,
 			total DECIMAL(12,2) NOT NULL DEFAULT 0.00,
 			payment_method VARCHAR(50) NOT NULL,
+			payment_status VARCHAR(30) NOT NULL DEFAULT 'unpaid',
 			trxid VARCHAR(100) NOT NULL DEFAULT '',
 			order_note TEXT NOT NULL,
 			status VARCHAR(20) NOT NULL DEFAULT 'new',
+			stock_state VARCHAR(20) NOT NULL DEFAULT 'none',
+			idempotency_key VARCHAR(64) DEFAULT NULL,
+			payload_hash VARCHAR(64) DEFAULT NULL,
+			paid_at DATETIME DEFAULT NULL,
 			created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
 			PRIMARY KEY  (id),
 			UNIQUE KEY order_number (order_number),
+			UNIQUE KEY idempotency_key (idempotency_key),
 			KEY status (status),
-			KEY phone (phone)
+			KEY payment_status (payment_status),
+			KEY phone (phone),
+			KEY created_at (created_at)
 		) {$charset_collate};";
 
 		$sql_items = "CREATE TABLE {$order_items_tbl} (
@@ -74,11 +85,24 @@ class PingC_Activator {
 			KEY order_id (order_id)
 		) {$charset_collate};";
 
+		$sql_ledger = "CREATE TABLE {$ledger_table} (
+			id BIGINT(20) UNSIGNED NOT NULL AUTO_INCREMENT,
+			order_id BIGINT(20) UNSIGNED NOT NULL,
+			product_id BIGINT(20) UNSIGNED NOT NULL,
+			event_type VARCHAR(20) NOT NULL,
+			qty_delta INT(11) NOT NULL DEFAULT 0,
+			created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+			PRIMARY KEY  (id),
+			UNIQUE KEY order_product_event (order_id, product_id, event_type),
+			KEY order_id (order_id)
+		) {$charset_collate};";
+
 		require_once ABSPATH . 'wp-admin/includes/upgrade.php';
 		dbDelta( $sql_orders );
 		dbDelta( $sql_items );
+		dbDelta( $sql_ledger );
 
-		update_option( 'pingc_db_version', PINGC_VERSION );
+		update_option( 'pingc_db_version', defined( 'PINGC_DB_VERSION' ) ? PINGC_DB_VERSION : PINGC_VERSION );
 	}
 
 	/**

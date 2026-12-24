@@ -114,7 +114,8 @@ class PingC_Widget_Wishlist_Button extends PingC_Elementor_Widget_Base {
 				data-title="<?php echo esc_attr( $data['title'] ); ?>"
 				data-price="<?php echo esc_attr( (string) $data['active_price'] ); ?>"
 				data-url="<?php echo esc_url( $data['permalink'] ); ?>"
-				data-thumb="<?php echo esc_url( $data['thumb_url'] ); ?>">
+				data-thumb="<?php echo esc_url( $data['thumb_url'] ); ?>"
+				data-has-vars="<?php echo ! empty( $data['var_groups'] ) ? '1' : '0'; ?>">
 				<span aria-hidden="true">&#9825;</span> <?php echo esc_html( $label ); ?>
 			</button>
 		</div>

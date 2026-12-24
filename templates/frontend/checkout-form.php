@@ -19,6 +19,23 @@ if ( ! defined( 'ABSPATH' ) ) {
 			</div>
 
 			<div id="pingc-checkout-form-wrap" class="pingc-modal__body">
+				<?php
+				$pingc_wa_ready     = PingC_Order_Validator::is_whatsapp_configured();
+				$pingc_enabled_pays = PingC_Order_Validator::get_enabled_payment_methods();
+				$pingc_first_pay    = ! empty( $pingc_enabled_pays ) ? (string) array_key_first( $pingc_enabled_pays ) : '';
+				$pingc_can_checkout = ( $pingc_wa_ready && ! empty( $pingc_enabled_pays ) );
+				$pingc_pay_labels   = array(
+					'cod'   => __( 'Cash on Delivery', 'pingcommerce-for-whatsapp' ),
+					'bkash' => __( 'bKash', 'pingcommerce-for-whatsapp' ),
+					'nagad' => __( 'Nagad', 'pingcommerce-for-whatsapp' ),
+					'bank'  => __( 'Bank Transfer', 'pingcommerce-for-whatsapp' ),
+				);
+				?>
+				<?php if ( ! $pingc_wa_ready ) : ?>
+					<p class="pingc-error"><?php esc_html_e( 'Checkout is temporarily unavailable: the store owner has not configured a WhatsApp number yet.', 'pingcommerce-for-whatsapp' ); ?></p>
+				<?php elseif ( empty( $pingc_enabled_pays ) ) : ?>
+					<p class="pingc-error"><?php esc_html_e( 'Checkout is temporarily unavailable: no payment methods are currently enabled.', 'pingcommerce-for-whatsapp' ); ?></p>
+				<?php endif; ?>
 				<form id="pingc-checkout-form" class="pingc-form">
 					<div class="pingc-hp" aria-hidden="true">
 						<label for="pingc_hp_website"><?php esc_html_e( 'Website', 'pingcommerce-for-whatsapp' ); ?></label>
@@ -62,30 +79,14 @@ if ( ! defined( 'ABSPATH' ) ) {
 					<div class="pingc-field">
 						<label><?php esc_html_e( 'Payment Method', 'pingcommerce-for-whatsapp' ); ?></label>
 						<div class="pingc-radio-group">
-							<?php if ( ! empty( $settings['cod_enabled'] ) ) : ?>
-								<label class="pingc-radio-card">
-									<input type="radio" name="payment_method" value="cod" checked />
-									<span><?php esc_html_e( 'Cash on Delivery', 'pingcommerce-for-whatsapp' ); ?></span>
-								</label>
-							<?php endif; ?>
-							<?php if ( ! empty( $settings['bkash_enabled'] ) ) : ?>
-								<label class="pingc-radio-card">
-									<input type="radio" name="payment_method" value="bkash" />
-									<span><?php esc_html_e( 'bKash', 'pingcommerce-for-whatsapp' ); ?></span>
-								</label>
-							<?php endif; ?>
-							<?php if ( ! empty( $settings['nagad_enabled'] ) ) : ?>
-								<label class="pingc-radio-card">
-									<input type="radio" name="payment_method" value="nagad" />
-									<span><?php esc_html_e( 'Nagad', 'pingcommerce-for-whatsapp' ); ?></span>
-								</label>
-							<?php endif; ?>
-							<?php if ( ! empty( $settings['bank_enabled'] ) ) : ?>
-								<label class="pingc-radio-card">
-									<input type="radio" name="payment_method" value="bank" />
-									<span><?php esc_html_e( 'Bank Transfer', 'pingcommerce-for-whatsapp' ); ?></span>
-								</label>
-							<?php endif; ?>
+							<?php foreach ( $pingc_pay_labels as $pingc_pkey => $pingc_plabel ) : ?>
+								<?php if ( ! empty( $pingc_enabled_pays[ $pingc_pkey ] ) ) : ?>
+									<label class="pingc-radio-card">
+										<input type="radio" name="payment_method" value="<?php echo esc_attr( $pingc_pkey ); ?>" <?php checked( $pingc_first_pay, $pingc_pkey ); ?> />
+										<span><?php echo esc_html( $pingc_plabel ); ?></span>
+									</label>
+								<?php endif; ?>
+							<?php endforeach; ?>
 						</div>
 					</div>
 
@@ -142,16 +143,19 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 					<p id="pingc-checkout-error" class="pingc-error" hidden></p>
 
-					<button type="submit" id="pingc-submit-order" class="pingc-btn pingc-btn--primary pingc-btn--full">
-						<?php esc_html_e( 'Place Order & Send on WhatsApp', 'pingcommerce-for-whatsapp' ); ?>
+					<button type="submit" id="pingc-submit-order" class="pingc-btn pingc-btn--primary pingc-btn--full" <?php disabled( ! $pingc_can_checkout ); ?>>
+						<?php esc_html_e( 'Place Order & Open WhatsApp', 'pingcommerce-for-whatsapp' ); ?>
 					</button>
+					<p class="pingc-muted" style="font-size:12px;margin:6px 0 0;text-align:center;">
+						<?php esc_html_e( 'Your order details are saved locally on this site and shared with WhatsApp only when you tap Open WhatsApp.', 'pingcommerce-for-whatsapp' ); ?>
+					</p>
 				</form>
 			</div>
 
 			<div id="pingc-confirmation-wrap" class="pingc-modal__body pingc-confirm" hidden>
 				<div class="pingc-confirm__badge"><?php esc_html_e( 'Order Saved', 'pingcommerce-for-whatsapp' ); ?> · <strong id="pingc-confirm-number"></strong></div>
-				<h4><?php esc_html_e( 'Order Placed Successfully!', 'pingcommerce-for-whatsapp' ); ?></h4>
-				<p class="pingc-muted"><?php esc_html_e( 'Tap below to send your order summary directly to our WhatsApp.', 'pingcommerce-for-whatsapp' ); ?></p>
+				<h4><?php esc_html_e( 'Order Saved! Send on WhatsApp to Confirm', 'pingcommerce-for-whatsapp' ); ?></h4>
+				<p class="pingc-muted"><?php esc_html_e( 'Your order is saved in our system. Tap below to open WhatsApp with your summary — it is not sent until you press Send inside WhatsApp.', 'pingcommerce-for-whatsapp' ); ?></p>
 				<pre id="pingc-confirm-summary" class="pingc-confirm__summary"></pre>
 				<div class="pingc-confirm__actions">
 					<a id="pingc-confirm-wa-btn" href="#" target="_blank" rel="noopener" class="pingc-btn pingc-btn--primary pingc-btn--full">
