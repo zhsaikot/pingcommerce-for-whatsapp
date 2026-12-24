@@ -8,11 +8,13 @@
 	var siteKey = pingcStore.siteKey ? '_' + String(pingcStore.siteKey) : '';
 	var STORAGE_KEY = 'pingc_cart_v1' + siteKey;
 	var WISHLIST_KEY = 'pingc_wishlist_v1' + siteKey;
+	var IDEM_STORAGE_KEY = 'pingc_idem_v1' + siteKey;
 
 	var cart = [];
 	var wishlist = [];
 	var appliedCoupon = { code: '', discount: 0, valid: false };
 	var lastQuote = null;
+	var quoteState = 'idle'; // idle | loading | ready | error
 	var quoteController = null;
 	var quoteTimer = null;
 	var currentIdempotencyKey = '';
@@ -59,13 +61,39 @@
 
 	function getIdempotencyKey() {
 		if (!currentIdempotencyKey) {
-			currentIdempotencyKey = genIdempotencyKey();
+			var persisted = safeStorageGet(IDEM_STORAGE_KEY);
+			if (persisted && /^[A-Za-z0-9\-_]{8,64}$/.test(persisted)) {
+				currentIdempotencyKey = persisted;
+			} else {
+				currentIdempotencyKey = genIdempotencyKey();
+				safeStorageSet(IDEM_STORAGE_KEY, currentIdempotencyKey);
+			}
 		}
 		return currentIdempotencyKey;
 	}
 
 	function resetIdempotencyKey() {
 		currentIdempotencyKey = '';
+		try {
+			if (window.localStorage && typeof window.localStorage.removeItem === 'function') {
+				window.localStorage.removeItem(IDEM_STORAGE_KEY);
+			} else if (window.localStorage) {
+				window.localStorage.setItem(IDEM_STORAGE_KEY, '');
+			}
+		} catch (e) { /* ignore storage restrictions */ }
+	}
+
+	function canEnableSubmit() {
+		var waOk = pingcStore.waConfigured !== false;
+		var payOk = !Array.isArray(pingcStore.enabledPays) || pingcStore.enabledPays.length > 0;
+		return waOk && payOk && quoteState === 'ready' && lastQuote && !!lastQuote.quote_hash;
+	}
+
+	function syncSubmitState() {
+		var submitBtn = document.getElementById('pingc-submit-order');
+		if (submitBtn) {
+			submitBtn.disabled = !canEnableSubmit();
+		}
 	}
 
 	cart = loadArray(STORAGE_KEY);
@@ -321,6 +349,9 @@
 		}
 		quoteController = typeof AbortController === 'function' ? new AbortController() : null;
 
+		quoteState = 'loading';
+		syncSubmitState();
+
 		var couponInput = document.getElementById('pingc_coupon');
 		var code = couponOverride !== undefined
 			? couponOverride
@@ -347,23 +378,23 @@
 			})
 			.then(function (res) {
 				var couponMsg = document.getElementById('pingc-coupon-msg');
-				if (!res.ok) {
+				if (!res.ok || !res.data || !res.data.quote_hash) {
+					quoteState = 'error';
+					lastQuote = null;
 					if (errEl) {
 						errEl.textContent = (res.data && res.data.message) ? res.data.message : pingcStore.i18n.genericError;
 						errEl.removeAttribute('hidden');
 					}
-					if (submitBtn) {
-						submitBtn.disabled = true;
-					}
+					syncSubmitState();
 					return null;
 				}
 				if (errEl) {
 					errEl.setAttribute('hidden', 'hidden');
 				}
-				if (submitBtn && pingcStore.waConfigured !== false && (!Array.isArray(pingcStore.enabledPays) || pingcStore.enabledPays.length > 0)) {
-					submitBtn.disabled = false;
-				}
 				var q = res.data;
+				lastQuote = q;
+				quoteState = 'ready';
+				syncSubmitState();
 				if (q.coupon_valid) {
 					appliedCoupon = { code: q.coupon_code, discount: Number(q.discount || 0), valid: true };
 					if (couponMsg) {
@@ -396,11 +427,16 @@
 				if (err && err.name === 'AbortError') {
 					return null;
 				}
+				quoteState = 'error';
+				lastQuote = null;
+				syncSubmitState();
 				return null;
 			});
 	}
 
 	function scheduleServerQuote() {
+		quoteState = 'loading';
+		syncSubmitState();
 		if (quoteTimer) {
 			clearTimeout(quoteTimer);
 		}
@@ -608,13 +644,23 @@
 		});
 	}
 
-	// Checkout submit with idempotency key & safe post-commit storage clear (P0-04).
+	// Checkout submit with persisted idempotency key, quote_hash validation & safe post-commit storage clear.
 	var form = document.getElementById('pingc-checkout-form');
 	if (form) {
 		form.addEventListener('submit', function (e) {
 			e.preventDefault();
 			var errEl = document.getElementById('pingc-checkout-error');
 			var submitBtn = document.getElementById('pingc-submit-order');
+
+			if (!canEnableSubmit()) {
+				if (errEl) {
+					errEl.textContent = pingcStore.i18n.genericError;
+					errEl.removeAttribute('hidden');
+				}
+				syncSubmitState();
+				return;
+			}
+
 			if (errEl) { errEl.setAttribute('hidden', 'hidden'); }
 			if (submitBtn) {
 				submitBtn.disabled = true;
@@ -633,6 +679,7 @@
 				coupon_code: appliedCoupon.code || fd.get('coupon_code') || '',
 				pingc_hp_website: fd.get('pingc_hp_website') || '',
 				idempotency_key: getIdempotencyKey(),
+				quote_hash: lastQuote.quote_hash,
 				items: cart.map(function (i) {
 					return { product_id: i.product_id, variation: i.variation || '', qty: i.qty };
 				}),
@@ -644,14 +691,27 @@
 				body: JSON.stringify(payload),
 			})
 				.then(function (r) {
-					return r.json().then(function (d) { return { ok: r.ok, data: d }; });
+					return r.json().then(function (d) { return { ok: r.ok, status: r.status, data: d }; });
 				})
 				.then(function (res) {
 					if (submitBtn) {
-						submitBtn.disabled = false;
 						submitBtn.textContent = pingcStore.i18n.placeOrder;
 					}
 					if (!res.ok) {
+						// Handle quote_changed (409): show fresh authoritative quote & require explicit reconfirmation!
+						if (res.status === 409 && res.data && res.data.code === 'quote_changed' && res.data.quote && res.data.quote.quote_hash) {
+							lastQuote = res.data.quote;
+							quoteState = 'ready';
+							resetIdempotencyKey();
+							updateCheckoutTotal(res.data.quote);
+							if (errEl) {
+								errEl.textContent = res.data.message || 'Your order total changed. Please review and confirm again.';
+								errEl.removeAttribute('hidden');
+							}
+							syncSubmitState();
+							return;
+						}
+						syncSubmitState();
 						if (errEl) {
 							errEl.textContent = (res.data && res.data.message) ? res.data.message : pingcStore.i18n.genericError;
 							errEl.removeAttribute('hidden');
@@ -673,15 +733,17 @@
 					cart = [];
 					appliedCoupon = { code: '', discount: 0, valid: false };
 					lastQuote = null;
+					quoteState = 'idle';
 					resetIdempotencyKey();
 					safeStorageSet(STORAGE_KEY, JSON.stringify(cart));
 					renderCart();
+					syncSubmitState();
 				})
 				.catch(function () {
 					if (submitBtn) {
-						submitBtn.disabled = false;
 						submitBtn.textContent = pingcStore.i18n.placeOrder;
 					}
+					syncSubmitState();
 					if (errEl) {
 						errEl.textContent = pingcStore.i18n.networkError;
 						errEl.removeAttribute('hidden');

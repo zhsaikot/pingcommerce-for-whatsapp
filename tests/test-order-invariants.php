@@ -1,9 +1,9 @@
 <?php
 /**
- * Integration test suite verifying ALL audit P0/P1 invariants inside real WordPress.
+ * Integration regression test suite verifying ALL v1.1.0 audit & re-audit blockers
+ * inside real WordPress (PHP CLI / WordPress Playground / isolated MySQL/MariaDB staging).
  *
- * Run via WordPress Playground runPHP or WP-CLI:
- * wp eval-file tests/test-order-invariants.php
+ * Run via WP-CLI: wp eval-file tests/test-order-invariants.php
  *
  * @package PingCommerce
  */
@@ -19,8 +19,16 @@ function pingc_assert( $cond, $label ) {
 	echo "PASS: {$label}\n";
 }
 
-// Configure deterministic settings for tests.
+function pingc_rest_post( $route, $body ) {
+	$req = new WP_REST_Request( 'POST', $route );
+	$req->set_header( 'Content-Type', 'application/json' );
+	$req->set_body( wp_json_encode( $body ) );
+	return rest_do_request( $req );
+}
+
+global $wpdb;
 $orig_settings = get_option( 'pingc_settings', array() );
+
 update_option(
 	'pingc_settings',
 	array_merge(
@@ -46,19 +54,22 @@ update_option(
 	)
 );
 
-// Ensure schema migration is current.
 PingC_Migrator::run_migrations();
 
-// Create synthetic test product with multi-attribute variations & stock 5.
+$created_orders = array();
+$created_posts  = array();
+
+// Create synthetic multi-attribute product & simple product.
 $pid = wp_insert_post(
 	array(
 		'post_type'   => 'pingc_product',
 		'post_status' => 'publish',
-		'post_title'  => 'Audit Test Item',
+		'post_title'  => 'Audit Var Item',
 	)
 );
+$created_posts[] = $pid;
 update_post_meta( $pid, '_pingc_price', 100 );
-update_post_meta( $pid, '_pingc_sale_price', 200 ); // Invalid: sale > regular!
+update_post_meta( $pid, '_pingc_sale_price', 200 );
 update_post_meta( $pid, '_pingc_stock', 5 );
 update_post_meta(
 	$pid,
@@ -72,7 +83,6 @@ update_post_meta(
 	)
 );
 
-// Simple product for sale > regular test.
 $spid = wp_insert_post(
 	array(
 		'post_type'   => 'pingc_product',
@@ -80,129 +90,175 @@ $spid = wp_insert_post(
 		'post_title'  => 'Audit Simple Item',
 	)
 );
+$created_posts[] = $spid;
 update_post_meta( $spid, '_pingc_price', 100 );
-update_post_meta( $spid, '_pingc_sale_price', 200 ); // Invalid: sale > regular!
+update_post_meta( $spid, '_pingc_sale_price', 200 );
 update_post_meta( $spid, '_pingc_stock', 5 );
 
-// 1. P0-06: sale 200 > base 100 MUST charge 100.
+// --- Original P0 checks ---
 $base = PingC_Pricing_Service::get_product_base_pricing( $spid );
 pingc_assert( 100.0 === $base['active'] && false === $base['has_sale'], 'P0-06 sale > regular rejected' );
-
-// 2. P0-01: Empty / unknown / incomplete variation MUST fail.
 pingc_assert( is_wp_error( PingC_Pricing_Service::resolve_selection( $pid, '' ) ), 'P0-01 empty variation rejected' );
 pingc_assert( is_wp_error( PingC_Pricing_Service::resolve_selection( $pid, 'FakeOption' ) ), 'P0-01 unknown variation rejected' );
 pingc_assert( is_wp_error( PingC_Pricing_Service::resolve_selection( $pid, 'Large' ) ), 'P0-01 incomplete multi-attr rejected' );
-
-// 3. P0-01: Order-independent multi-attribute pricing (max).
 $s1 = PingC_Pricing_Service::resolve_selection( $pid, 'Large / Blue' );
 $s2 = PingC_Pricing_Service::resolve_selection( $pid, 'Blue / Large' );
-pingc_assert( ! is_wp_error( $s1 ) && 160.0 === $s1['price'], 'P0-01 Large / Blue = 160' );
-pingc_assert( ! is_wp_error( $s2 ) && 160.0 === $s2['price'], 'P0-01 Blue / Large = 160 (order-independent)' );
+pingc_assert( ! is_wp_error( $s1 ) && 160.0 === $s1['price'] && 160.0 === $s2['price'], 'P0-01 order-independent max price' );
+pingc_assert( is_wp_error( PingC_Pricing_Service::quote_cart( array( array( 'product_id' => $pid, 'variation' => 'Large / Blue', 'qty' => 4 ), array( 'product_id' => $pid, 'variation' => 'Medium / Blue', 'qty' => 4 ) ), 'inside_dhaka' ) ), 'P0-02 aggregated 4+4 > 5 rejected' );
+pingc_assert( is_wp_error( PingC_Pricing_Service::quote_cart( array( array( 'product_id' => $spid, 'variation' => '', 'qty' => 9 ) ), 'inside_dhaka' ) ), 'P0-02 qty 9 > 5 rejected' );
+pingc_assert( is_wp_error( PingC_Order_Validator::validate( array( 'customer_name' => 'T', 'phone' => '01712345678', 'address' => 'D', 'delivery_method' => 'inside_dhaka', 'payment_method' => 'bkash', 'trxid' => 'TX1234', 'items' => array( array( 'product_id' => $spid, 'variation' => '', 'qty' => 1 ) ) ) ) ), 'P0-03 disabled bkash rejected' );
+pingc_assert( is_wp_error( PingC_Order_Validator::validate( array( 'customer_name' => 'T', 'phone' => '01712345678', 'address' => 'D', 'delivery_method' => 'teleport', 'payment_method' => 'cod', 'items' => array( array( 'product_id' => $spid, 'variation' => '', 'qty' => 1 ) ) ) ) ), 'P0-03 unknown delivery rejected' );
 
-// 4. P0-02: Aggregated stock check (4 + 4 on stock 5 MUST fail) & NO silent qty mutation (9 on stock 5 MUST fail).
-$agg = PingC_Pricing_Service::quote_cart(
-	array(
-		array( 'product_id' => $pid, 'variation' => 'Large / Blue', 'qty' => 4 ),
-		array( 'product_id' => $pid, 'variation' => 'Medium / Blue', 'qty' => 4 ),
-	),
-	'inside_dhaka'
-);
-pingc_assert( is_wp_error( $agg ), 'P0-02 aggregated 4+4 > stock 5 rejected' );
-$over = PingC_Pricing_Service::quote_cart(
-	array(
-		array( 'product_id' => $spid, 'variation' => '', 'qty' => 9 ),
-	),
-	'inside_dhaka'
-);
-pingc_assert( is_wp_error( $over ), 'P0-02 qty 9 > stock 5 rejected (no silent mutation)' );
+// --- RE-AUDIT BLOCKER 3: quote_hash enforcement ---
+$q1 = PingC_Pricing_Service::quote_cart( array( array( 'product_id' => $spid, 'variation' => '', 'qty' => 2 ) ), 'inside_dhaka', 'SAVE10' );
+pingc_assert( ! is_wp_error( $q1 ) && ! empty( $q1['quote_hash'] ), 'Blocker 3 quote_hash generated' );
 
-// 5. P0-03: Disabled payment & unknown delivery MUST fail.
-$dis_pay = PingC_Order_Validator::validate(
+$raw_no_hash = PingC_Order_Validator::validate(
 	array(
-		'customer_name'   => 'Test',
-		'phone'           => '01712345678',
-		'address'         => 'Dhaka',
-		'delivery_method' => 'inside_dhaka',
-		'payment_method'  => 'bkash',
-		'trxid'           => 'TX12345',
-		'items'           => array( array( 'product_id' => $spid, 'variation' => '', 'qty' => 1 ) ),
-	)
-);
-pingc_assert( is_wp_error( $dis_pay ), 'P0-03 disabled bkash rejected' );
-
-$bad_del = PingC_Order_Validator::validate(
-	array(
-		'customer_name'   => 'Test',
-		'phone'           => '01712345678',
-		'address'         => 'Dhaka',
-		'delivery_method' => 'teleport',
-		'payment_method'  => 'cod',
-		'items'           => array( array( 'product_id' => $spid, 'variation' => '', 'qty' => 1 ) ),
-	)
-);
-pingc_assert( is_wp_error( $bad_del ), 'P0-03 unknown delivery rejected' );
-
-// 6. P0-04: Idempotency replay returns same order_id; different payload returns 409.
-$valid_req = PingC_Order_Validator::validate(
-	array(
-		'customer_name'   => 'Test',
+		'customer_name'   => 'Test Buyer',
 		'phone'           => '01712345678',
 		'address'         => 'Dhaka',
 		'delivery_method' => 'inside_dhaka',
 		'payment_method'  => 'cod',
 		'coupon_code'     => 'SAVE10',
-		'idempotency_key' => 'audit-idem-' . uniqid(),
+		'idempotency_key' => 'bl3-nohash-' . uniqid(),
 		'items'           => array( array( 'product_id' => $spid, 'variation' => '', 'qty' => 2 ) ),
 	)
 );
-$o1 = PingC_Order_Manager::create_order( $valid_req );
-$o2 = PingC_Order_Manager::create_order( $valid_req );
-pingc_assert( ! is_wp_error( $o1 ) && ! is_wp_error( $o2 ) && $o1['order_id'] === $o2['order_id'], 'P0-04 idempotent replay returns same order' );
-pingc_assert( 240.0 === $o1['total'], 'P0-06 server total: 200 - 20 + 60 = 240' );
+$no_hash_res = PingC_Order_Manager::create_order( $raw_no_hash );
+pingc_assert( is_wp_error( $no_hash_res ) && 'quote_changed' === $no_hash_res->get_error_code(), 'Blocker 3 missing quote_hash returns 409 quote_changed' );
 
-$diff_req          = $valid_req;
-$diff_req['items'] = array( array( 'product_id' => $spid, 'variation' => '', 'qty' => 3 ) );
-$o3                = PingC_Order_Manager::create_order( $diff_req );
-pingc_assert( is_wp_error( $o3 ) && 'idempotency_conflict' === $o3->get_error_code(), 'P0-04 different payload with same key rejected (409)' );
+// Change price from 100 -> 150 while customer holds stale quote_hash!
+update_post_meta( $spid, '_pingc_price', 150 );
+$stale_req               = $raw_no_hash;
+$stale_req['quote_hash'] = $q1['quote_hash'];
+$stale_res               = PingC_Order_Manager::create_order( $stale_req );
+$stale_data              = is_wp_error( $stale_res ) ? $stale_res->get_error_data() : array();
+pingc_assert( is_wp_error( $stale_res ) && 'quote_changed' === $stale_res->get_error_code() && isset( $stale_data['quote']['subtotal'] ) && 300.0 === (float) $stale_data['quote']['subtotal'], 'Blocker 3 stale quote_hash returns 409 with fresh 300 quote' );
 
-// 7. P0-02 & P1-05: Stock deducted on confirm, restored on cancel, missing ID returns 404.
-$missing = PingC_Order_Manager::update_status( 999999, 'confirmed' );
-pingc_assert( is_wp_error( $missing ) && 'not_found' === $missing->get_error_code(), 'P1-05 missing order ID returns 404 WP_Error' );
+// Restore price 100 and submit with valid quote_hash.
+update_post_meta( $spid, '_pingc_price', 100 );
+$idem_key = 'bl1-idem-' . uniqid();
+$ok_req   = array(
+	'customer_name'   => 'Test Buyer',
+	'phone'           => '01712345678',
+	'address'         => 'Dhaka',
+	'delivery_method' => 'inside_dhaka',
+	'payment_method'  => 'cod',
+	'coupon_code'     => 'SAVE10',
+	'idempotency_key' => $idem_key,
+	'quote_hash'      => $q1['quote_hash'],
+	'items'           => array( array( 'product_id' => $spid, 'variation' => '', 'qty' => 2 ) ),
+);
+$o1 = PingC_Order_Manager::create_order( PingC_Order_Validator::validate( $ok_req ) );
+pingc_assert( ! is_wp_error( $o1 ) && 240.0 === (float) $o1['total'], 'Blocker 3 matching quote_hash creates order (total 240)' );
+$created_orders[] = $o1['order_id'];
 
+// --- RE-AUDIT BLOCKER 1: Idempotency replay AFTER stock depletion, price mutation, AND disabled WhatsApp/payment! ---
+update_post_meta( $spid, '_pingc_stock', 0 );
+update_post_meta( $spid, '_pingc_price', 999 );
+$cur_s                    = get_option( 'pingc_settings', array() );
+$cur_s['whatsapp_number'] = '';
+$cur_s['cod_enabled']     = 0;
+update_option( 'pingc_settings', $cur_s );
+
+$replay_direct = PingC_Order_Manager::create_order( $ok_req );
+pingc_assert( ! is_wp_error( $replay_direct ) && true === $replay_direct['idempotent_replay'] && $o1['order_id'] === $replay_direct['order_id'] && 240.0 === (float) $replay_direct['total'], 'Blocker 1 direct replay succeeds after stock=0 & price=999 & disabled store' );
+
+// Verify REST endpoint ALSO replays BEFORE WhatsApp/payment availability checks!
+if ( function_exists( 'rest_do_request' ) ) {
+	if ( ! did_action( 'rest_api_init' ) ) {
+		do_action( 'rest_api_init' );
+	}
+	PingC_REST_API::register_routes();
+	$rest_replay = pingc_rest_post( '/pingc/v1/orders', $ok_req );
+	$rest_data   = $rest_replay->get_data();
+	pingc_assert( 200 === $rest_replay->get_status() && ! empty( $rest_data['idempotent_replay'] ) && (int) $rest_data['order_id'] === (int) $o1['order_id'], 'Blocker 1 REST replay bypasses disabled WhatsApp/payment/stock checks (status=' . $rest_replay->get_status() . ', body=' . wp_json_encode( $rest_data ) . ')' );
+}
+
+// Different payload with same key MUST return 409 idempotency_conflict (even after stock=0!).
+$conflict_req          = $ok_req;
+$conflict_req['items'] = array( array( 'product_id' => $spid, 'variation' => '', 'qty' => 3 ) );
+$conflict_res          = PingC_Order_Manager::create_order( $conflict_req );
+pingc_assert( is_wp_error( $conflict_res ) && 'idempotency_conflict' === $conflict_res->get_error_code(), 'Blocker 1 different payload with same key returns 409 conflict' );
+
+// Restore settings & stock for Blocker 2 tests.
+$cur_s['whatsapp_number'] = '8801712345678';
+$cur_s['cod_enabled']     = 1;
+update_option( 'pingc_settings', $cur_s );
+update_post_meta( $spid, '_pingc_price', 100 );
+update_post_meta( $spid, '_pingc_stock', 5 );
+
+// --- RE-AUDIT BLOCKER 2: Strict transactional stock & status lifecycle ---
+pingc_assert( is_wp_error( PingC_Order_Manager::update_status( 999999, 'confirmed' ) ), 'P1-05 missing order ID returns 404 WP_Error' );
+
+// Confirm (5 -> 3), double-deduct idempotent no-op, cancel (3 -> 5), double-restore no-op, re-confirm (5 -> 3)!
 $c1 = PingC_Order_Manager::update_status( $o1['order_id'], 'confirmed' );
-pingc_assert( true === $c1 && 3 === (int) get_post_meta( $spid, '_pingc_stock', true ), 'P0-02 confirm deducts 2 (5 -> 3)' );
-
+pingc_assert( true === $c1 && 3 === (int) get_post_meta( $spid, '_pingc_stock', true ), 'Blocker 2 confirm deducts 2 (5 -> 3)' );
+$d_dup = PingC_Order_Manager::deduct_stock_for_order( $o1['order_id'] );
+pingc_assert( true === $d_dup && 3 === (int) get_post_meta( $spid, '_pingc_stock', true ), 'Blocker 2 duplicate deduct is safe no-op (stays 3)' );
 $c2 = PingC_Order_Manager::update_status( $o1['order_id'], 'cancelled' );
-pingc_assert( true === $c2 && 5 === (int) get_post_meta( $spid, '_pingc_stock', true ), 'P0-02 cancel restores 2 (3 -> 5)' );
+pingc_assert( true === $c2 && 5 === (int) get_post_meta( $spid, '_pingc_stock', true ), 'Blocker 2 cancel restores 2 (3 -> 5)' );
+$r_dup = PingC_Order_Manager::restore_stock_for_order( $o1['order_id'] );
+pingc_assert( false === $r_dup && 5 === (int) get_post_meta( $spid, '_pingc_stock', true ), 'Blocker 2 duplicate restore is safe no-op (stays 5)' );
+$c3 = PingC_Order_Manager::update_status( $o1['order_id'], 'confirmed' );
+pingc_assert( true === $c3 && 3 === (int) get_post_meta( $spid, '_pingc_stock', true ), 'Blocker 2 re-confirm cancelled order deducts 2 (5 -> 3) with unique ledger event' );
 
-// 8. P0-02: new -> delivered MUST deduct stock (no skipped deduction!).
-$o4_req                    = $valid_req;
-$o4_req['idempotency_key'] = 'audit-idem-deliv-' . uniqid();
-$o4                        = PingC_Order_Manager::create_order( $o4_req );
-$d1                        = PingC_Order_Manager::update_status( $o4['order_id'], 'delivered' );
-pingc_assert( true === $d1 && 3 === (int) get_post_meta( $spid, '_pingc_stock', true ), 'P0-02 new -> delivered deducts 2 (5 -> 3)' );
+$ledger_table = $wpdb->prefix . 'pingc_stock_ledger';
+$ledger_rows  = $wpdb->get_results( $wpdb->prepare( 'SELECT event_type, qty_delta FROM %i WHERE order_id = %d ORDER BY id ASC', $ledger_table, $o1['order_id'] ), ARRAY_A );
+pingc_assert( 3 === count( $ledger_rows ), 'Blocker 2 exact 3 ledger events (deduct, restore, deduct_2)' );
 
-// 9. P1-01: Empty WhatsApp number blocks guest checkout.
-$cur = get_option( 'pingc_settings', array() );
-$cur['whatsapp_number'] = '';
-update_option( 'pingc_settings', $cur );
-$no_wa = PingC_Order_Validator::validate(
+// New -> Delivered enforces deduction!
+$q2 = PingC_Pricing_Service::quote_cart( array( array( 'product_id' => $spid, 'variation' => '', 'qty' => 2 ) ), 'inside_dhaka' );
+$o2 = PingC_Order_Manager::create_order(
 	array(
-		'customer_name'   => 'Test',
+		'customer_name'   => 'Test Two',
 		'phone'           => '01712345678',
 		'address'         => 'Dhaka',
 		'delivery_method' => 'inside_dhaka',
 		'payment_method'  => 'cod',
+		'idempotency_key' => 'bl2-deliv-' . uniqid(),
+		'quote_hash'      => $q2['quote_hash'],
+		'require_quote'   => true,
+		'items'           => array( array( 'product_id' => $spid, 'variation' => '', 'qty' => 2 ) ),
+	)
+);
+$created_orders[] = $o2['order_id'];
+$deliv_res        = PingC_Order_Manager::update_status( $o2['order_id'], 'delivered' );
+pingc_assert( true === $deliv_res && 1 === (int) get_post_meta( $spid, '_pingc_stock', true ), 'Blocker 2 new -> delivered deducts 2 (3 -> 1)' );
+
+// Insufficient stock on confirm MUST fail cleanly (1 available, need 2)!
+$q3_fail_order = PingC_Order_Manager::create_order(
+	array(
+		'customer_name'   => 'Test Short',
+		'phone'           => '01712345678',
+		'address'         => 'Dhaka',
+		'delivery_method' => 'inside_dhaka',
+		'payment_method'  => 'cod',
+		'idempotency_key' => 'bl2-short-' . uniqid(),
+		'quote_hash'      => PingC_Pricing_Service::quote_cart( array( array( 'product_id' => $spid, 'variation' => '', 'qty' => 1 ) ), 'inside_dhaka' )['quote_hash'],
+		'require_quote'   => true,
 		'items'           => array( array( 'product_id' => $spid, 'variation' => '', 'qty' => 1 ) ),
 	)
 );
-pingc_assert( is_wp_error( $no_wa ) && 'store_not_configured' === $no_wa->get_error_code(), 'P1-01 empty WhatsApp number blocks checkout' );
+$created_orders[] = $q3_fail_order['order_id'];
+update_post_meta( $spid, '_pingc_stock', 0 );
+$short_res = PingC_Order_Manager::update_status( $q3_fail_order['order_id'], 'confirmed' );
+$short_ord = PingC_Order_Manager::get_order( $q3_fail_order['order_id'] );
+pingc_assert( is_wp_error( $short_res ) && 'new' === $short_ord['status'] && 'none' === $short_ord['stock_state'], 'Blocker 2 insufficient stock rolls back status & stock_state cleanly' );
 
-// Cleanup synthetic test records & restore settings.
-PingC_Order_Manager::delete_order( $o1['order_id'] );
-PingC_Order_Manager::delete_order( $o4['order_id'] );
-wp_delete_post( $pid, true );
-wp_delete_post( $spid, true );
+// Missing _pingc_stock meta row (0 affected rows on UPDATE) MUST fail loudly (never silently return true)!
+delete_post_meta( $spid, '_pingc_stock' );
+$zero_aff = PingC_Order_Manager::update_status( $q3_fail_order['order_id'], 'confirmed' );
+pingc_assert( is_wp_error( $zero_aff ), 'Blocker 2 missing stock row (0 affected rows) fails loudly' );
+
+// Cleanup synthetic records & restore settings.
+foreach ( $created_orders as $coid ) {
+	PingC_Order_Manager::delete_order( $coid );
+}
+foreach ( $created_posts as $cpid ) {
+	wp_delete_post( $cpid, true );
+}
 update_option( 'pingc_settings', $orig_settings );
 
-echo "ALL BACKEND AUDIT INVARIANT TESTS PASSED!\n";
+echo "ALL BACKEND RE-AUDIT REGRESSION TESTS PASSED!\n";

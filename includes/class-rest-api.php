@@ -242,7 +242,17 @@ class PingC_REST_API {
 			return new WP_Error( 'spam_detected', __( 'Invalid submission.', 'pingcommerce-for-whatsapp' ), array( 'status' => 400 ) );
 		}
 
-		// Count ALL checkout attempts (not only successful orders) with Retry-After header (P1-03).
+		// 1. Resolve existing idempotency key FIRST — BEFORE availability, WhatsApp, payment, or stock checks!
+		$idem_key = PingC_Order_Manager::normalize_idempotency_key( $params['idempotency_key'] ?? '' );
+		if ( '' !== $idem_key ) {
+			$fingerprint = PingC_Order_Manager::compute_request_fingerprint( $params );
+			$replay      = PingC_Order_Manager::resolve_idempotency( $idem_key, $fingerprint );
+			if ( null !== $replay ) {
+				return is_wp_error( $replay ) ? $replay : rest_ensure_response( $replay );
+			}
+		}
+
+		// 2. Count ALL non-replay checkout attempts with Retry-After header (P1-03).
 		$ip       = isset( $_SERVER['REMOTE_ADDR'] ) ? sanitize_text_field( wp_unslash( $_SERVER['REMOTE_ADDR'] ) ) : 'unknown';
 		$rate_key = 'pingc_rl_' . md5( $ip );
 		$attempts = (int) get_transient( $rate_key );
@@ -266,6 +276,17 @@ class PingC_REST_API {
 
 		$result = PingC_Order_Manager::create_order( $validated );
 		if ( is_wp_error( $result ) ) {
+			if ( 'quote_changed' === $result->get_error_code() ) {
+				$err_data = $result->get_error_data();
+				return new WP_REST_Response(
+					array(
+						'code'    => 'quote_changed',
+						'message' => $result->get_error_message(),
+						'quote'   => is_array( $err_data ) && isset( $err_data['quote'] ) ? $err_data['quote'] : null,
+					),
+					409
+				);
+			}
 			return $result;
 		}
 

@@ -81,7 +81,8 @@ class PingC_Order_Validator {
 		$note     = isset( $params['order_note'] ) && is_scalar( $params['order_note'] ) ? trim( sanitize_textarea_field( (string) $params['order_note'] ) ) : '';
 		$coupon   = isset( $params['coupon_code'] ) && is_scalar( $params['coupon_code'] ) ? trim( sanitize_text_field( (string) $params['coupon_code'] ) ) : '';
 		$trxid    = isset( $params['trxid'] ) && is_scalar( $params['trxid'] ) ? strtoupper( trim( sanitize_text_field( (string) $params['trxid'] ) ) ) : '';
-		$idem_key = isset( $params['idempotency_key'] ) && is_scalar( $params['idempotency_key'] ) ? trim( sanitize_text_field( (string) $params['idempotency_key'] ) ) : '';
+		$idem_key   = isset( $params['idempotency_key'] ) && is_scalar( $params['idempotency_key'] ) ? trim( sanitize_text_field( (string) $params['idempotency_key'] ) ) : '';
+		$quote_hash = isset( $params['quote_hash'] ) && is_scalar( $params['quote_hash'] ) ? strtolower( trim( sanitize_text_field( (string) $params['quote_hash'] ) ) ) : '';
 
 		// Enforce bounded field lengths.
 		if ( strlen( $name ) > 150 || strlen( $phone ) > 30 || strlen( $address ) > 1000 || strlen( $district ) > 100 || strlen( $note ) > 500 || strlen( $trxid ) > 100 || strlen( $coupon ) > 50 ) {
@@ -169,6 +170,10 @@ class PingC_Order_Validator {
 			return new WP_Error( 'empty_cart', __( 'Your cart is empty.', 'pingcommerce-for-whatsapp' ), array( 'status' => 400 ) );
 		}
 
+		if ( '' !== $quote_hash && ! preg_match( '/^[a-f0-9]{64}$/', $quote_hash ) ) {
+			return new WP_Error( 'invalid_quote_hash', __( 'Invalid quote reference. Please refresh your cart summary.', 'pingcommerce-for-whatsapp' ), array( 'status' => 400 ) );
+		}
+
 		$payment_status = in_array( $payment_method, array( 'bkash', 'nagad', 'bank' ), true ) && '' !== $trxid
 			? 'awaiting_verification'
 			: 'unpaid';
@@ -185,6 +190,8 @@ class PingC_Order_Validator {
 			'order_note'      => $note,
 			'coupon_code'     => $coupon,
 			'idempotency_key' => $idem_key,
+			'quote_hash'      => $quote_hash,
+			'require_quote'   => ! $is_admin,
 			'items'           => $items,
 		);
 	}
